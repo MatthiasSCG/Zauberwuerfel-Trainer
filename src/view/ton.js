@@ -83,7 +83,7 @@ export function erzeugeTon({ baueKontext } = {}) {
      * Spielt ein Signal und meldet, ob es geklungen hat.
      *
      * **Ein unbekanntes Signal ist kein Fehler, sondern still.** Anders als bei
-     * einem unbekannten Weg in der Zeitnahme wird hier nicht geworfen: Ein Ton,
+     * einer unbekannten Messart in der Zeitnahme wird hier nicht geworfen: Ein Ton,
      * der ausbleibt, kostet den Anwender nichts, und ein Wurf mitten in der
      * Anzeige nähme ihm den laufenden Durchgang.
      */

@@ -1,6 +1,6 @@
 // Der Bereich der Zeitnahme in der Oberfläche.
 //
-// Er trägt die Wahl des Weges, die laufende Uhr und das Ergebnis eines
+// Er trägt die Wahl der Messart, die laufende Uhr und das Ergebnis eines
 // Durchgangs. Die Messung selbst rechnet `timing/stopwatch.js`; dieser Bereich
 // zeigt sie an und nimmt die Griffe entgegen.
 //
@@ -16,35 +16,63 @@
 //
 // ## Warum der Schritt «vorbereitet» hier steht und nicht im Ablauf
 //
-// Der Ablauf kennt `READY` als «kein Versuch». Zwischen der Wahl des Weges und
-// dem Start liegt aber ein Zustand, in dem der Weg feststeht und die
+// Der Ablauf kennt `READY` als «kein Versuch». Zwischen der Wahl der Messart
+// und dem Start liegt aber ein Zustand, in dem die Messart feststeht und die
 // Verwürfelung liegt: **Am eigenen Würfel muss der Anwender sie erst
 // nachstellen, und die Uhr darf dabei nicht laufen.** Entschieden vom Product
-// Owner am 2026-09-03, und zwar für beide Wege gleich.
+// Owner am 2026-09-03, und zwar für beide Messarten gleich.
 //
 // Ihn in den Ablauf zu ziehen hieße, dessen Phasen um eine zu erweitern, die
 // von der **Bedienung** handelt und nicht von der Messung. Der Ablauf misst
 // dann eine Wartezeit mit, die keine Messung ist.
 //
-// ## Wie der Bereich die beiden Wege auseinanderhält
+// ## Wie der Bereich die beiden Messarten auseinanderhält
 //
 // **Gar nicht, und das ist dieselbe Zusage, die der Ablauf gibt.** Er weiß
 // nicht, dass es einen Bildschirm und ein eigenes Stück gibt; er weiß, ob der
 // Anwender den Versuch **selbst beendet**. Das entscheidet das Feld
-// `beendetSelbst` des hereingereichten Weges, und daran allein hängt, ob
+// `beendetSelbst` der hereingereichten Messart, und daran allein hängt, ob
 // «Fertig» dasteht.
 //
 // Das ist genau die eine Frage, die `TIMING_MODES` trennt, und sie steht
-// deshalb auch hier nur einmal. Wie ein Weg im Modell heißt, weiß
+// deshalb auch hier nur einmal. Wie eine Messart im Modell heißt, weiß
 // `timing/stopwatch.js` und nicht dieser Bereich.
 //
 // ## Was dieses Modul nicht kennt
 //
 // **Weder `timing` noch `settings`** und kein anderes Modul der Oberfläche, wie
 // `view/stufe.js` und `view/training.js`. Nach Grundsatz 3 der Architektur wird
-// in `app` verdrahtet. Die Wege kommen mit ihren Kennungen herein, die Zeiten
+// in `app` verdrahtet. Die Messarten kommen mit ihren Kennungen herein, die Zeiten
 // in Millisekunden, und das Zeichen zwischen Sekunde und Bruchteil als Wert;
 // eine Sprachfrage gehört nicht in eine Rechnung, die keine Sprache kennt.
+//
+// ## Der Bezeichner `weg` meint die Messart
+//
+// Ebenso `wege`, die zusammengesetzten Namen `gewaehlterWeg`, `verlaufWege`,
+// `baueWege` und `baueVerlaufWeg`, die Schlüssel `zeitnahme.weg.*`, der
+// Platzhalter `{weg}`, die Klassen `zeitnahme-weg` und `zeitnahme-wege` und
+// `data-weg`. Die Oberfläche
+// nannte die Messart bis 4T-0627 wie den Bezeichner. **Seit 4T-0636 sagen
+// Kommentare, Meldungen und Prüfungsnamen «Messart», die Bezeichner bleiben**:
+// An ihnen hängen beide Sprachbäume, das Stilblatt und die Läufe im Container,
+// und eine Umbenennung änderte für den Anwender nichts.
+
+import { beschrifte } from './beschriftung.js';
+import { merkeFokus, uebergib } from './fokus.js';
+
+/**
+ * So lange nach dem Beginn der Messung wirken «Fertig» und «Abbrechen» nicht, in
+ * Millisekunden, seit 4T-0800.
+ *
+ * Sie rücken an die Stelle von «Los» und «Jetzt starten». Nach der Inspektion
+ * beginnt die Uhr von selbst, und wer gerade «Jetzt starten» drücken will, träfe
+ * den anderen Knopf: Am eigenen Würfel stünde eine Bestzeit von Bruchteilen einer
+ * Sekunde im Verlauf. Gelöst hat in einer Sekunde niemand.
+ */
+const SCHONFRIST = 1000;
+
+/** Binnen dieser Zeit ist ein zweiter Druck derselbe, in Millisekunden. */
+const DOPPELKLICK = 500;
 
 /**
  * Die vier Schritte, die der Bereich durchläuft.
@@ -105,6 +133,21 @@ export function alsZeit(ms, { stellen = 1, trenner = ',' } = {}) {
   return `${minuten}:${String(sekunden).padStart(2, '0')}${bruch}`;
 }
 
+/**
+ * Eine Zeit mit ihrer Einheit, wie sie in Ergebnis, Verlauf und Vergleich
+ * steht: «12,34 s» unter einer Minute, «2:13,45» ab einer Minute.
+ *
+ * **Die Einheit kommt aus der Rechnung und nicht aus dem Satz**, seit 4T-0530.
+ * Bis dahin hängten die Bausteine « s» an jede Zeit, und ab einer Minute stand
+ * «2:13,45 s» da, eine Minutenangabe mit der Einheit Sekunde; für Einsteiger
+ * mit zwei bis fünf Minuten je Durchgang der Regelfall. Die Form mit
+ * Doppelpunkt trägt ihre Einheit in sich.
+ */
+export function alsZeitMitEinheit(ms, optionen = {}) {
+  const zeit = alsZeit(ms, optionen);
+  return zeit.includes(':') ? zeit : `${zeit} s`;
+}
+
 /** Genauigkeit der laufenden Uhr, der Inspektionszeit und des Ergebnisses. */
 const STELLEN_LAUFEND = 1;
 const STELLEN_INSPEKTION = 0;
@@ -116,11 +159,11 @@ const STELLEN_ERGEBNIS = 2;
  * **Dieselbe Genauigkeit wie beim Ergebnis**, seit 4T-0153, denn es ist
  * dieselbe Größe: eine gemessene Zeit, die stillsteht. Eine zweite Konstante
  * dafür wäre eine zweite Wahrheit über die Genauigkeit einer Messung. **Der
- * Durchschnitt geht denselben Weg**, obwohl er eine Bruchzahl ist; `alsZeit`
+ * Durchschnitt wird ebenso behandelt**, obwohl er eine Bruchzahl ist; `alsZeit`
  * schneidet ab, und eine vorher gerundete Zahl wäre danach zweimal gerundet.
  */
 const zeitText = (ms, text) =>
-  alsZeit(ms, { stellen: STELLEN_ERGEBNIS, trenner: text('zeitnahme.trenner') });
+  alsZeitMitEinheit(ms, { stellen: STELLEN_ERGEBNIS, trenner: text('zeitnahme.trenner') });
 
 /**
  * Die verbleibende Frist, auf ganze Sekunden aufgerundet.
@@ -136,8 +179,8 @@ const alsFrist = (ms) => Math.ceil(Math.max(0, ms) / 1000) * 1000;
 /**
  * Rechnet den Stand des Bereichs.
  *
- * `wege` ist die vollständige Liste der Wege, jeder mit `kennung` und
- * `beendetSelbst`. `weg` ist der geltende Weg oder `null`, `dauer` die
+ * `wege` ist die vollständige Liste der Messarten, jede mit `kennung` und
+ * `beendetSelbst`. `weg` ist die geltende Messart oder `null`, `dauer` die
  * verstrichene Messzeit in Millisekunden, `ergebnis` das abgeschlossene
  * Ergebnis oder `null`.
  *
@@ -160,12 +203,19 @@ export function zeitnahmestand({
   dauer = 0,
   verbleibend = 0,
   ergebnis = null,
+  verfahren = [],
+  gewaehltesVerfahren = null,
 } = {}) {
   if (!Array.isArray(wege) || wege.length === 0) {
-    throw new RangeError('Ohne Weg gibt es keine Zeitnahme');
+    throw new RangeError('Ohne Messart gibt es keine Zeitnahme');
+  }
+  // Das Verfahren, seit 4T-0307. **Eine Wahl, die nicht in der Liste steht, ist
+  // ein Befund**, wie eine unbekannte Messart; ohne Liste gibt es keine Wahl.
+  if (verfahren.length > 0 && !verfahren.includes(gewaehltesVerfahren)) {
+    throw new RangeError(`Unbekanntes Verfahren: ${gewaehltesVerfahren}`);
   }
   if (weg !== null && !wege.some((eintrag) => eintrag.kennung === weg)) {
-    throw new RangeError(`Unbekannter Weg: ${weg}`);
+    throw new RangeError(`Unbekannte Messart: ${weg}`);
   }
   // **Die drei Flaggen werden gezählt und nicht paarweise verglichen.** Drei
   // Paare wären drei Stellen für eine Aussage, und ein Bruch an einer von ihnen
@@ -174,10 +224,10 @@ export function zeitnahmestand({
   if (offen.length > 1) {
     throw new RangeError('Ein Durchgang steht in genau einem Schritt');
   }
-  // Ein Durchgang ohne Weg kann es nicht geben: `begin` weist einen unbekannten
-  // Weg ab, und die Wahl des Weges ist es, die den Durchgang eröffnet.
+  // Ein Durchgang ohne Messart kann es nicht geben: `begin` weist eine
+  // unbekannte ab, und die Wahl der Messart ist es, die den Durchgang eröffnet.
   if (offen.length > 0 && weg === null) {
-    throw new RangeError('Ein Durchgang ohne Weg');
+    throw new RangeError('Ein Durchgang ohne Messart');
   }
 
   const schritt = laeuft
@@ -190,15 +240,15 @@ export function zeitnahmestand({
           ? ZEITSCHRITTE.FERTIG
           : ZEITSCHRITTE.BEREIT;
 
-  // **Der Weg als Eintrag und nicht als Kennung**, denn gebraucht wird sein
-  // Feld `beendetSelbst`. Er steht hier einmal; zweimal gesucht liefen die
+  // **Die Messart als Eintrag und nicht als Kennung**, denn gebraucht wird ihr
+  // Feld `beendetSelbst`. Sie steht hier einmal; zweimal gesucht liefen die
   // beiden Stellen früher oder später auseinander.
   const gewaehlterWeg = wege.find((eintrag) => eintrag.kennung === weg) ?? null;
   const inRuhe = schritt === ZEITSCHRITTE.BEREIT || schritt === ZEITSCHRITTE.FERTIG;
 
   return {
     schritt,
-    // Die Wege stehen immer im Stand, auch wenn die Wahl gerade nicht greift:
+    // Die Messarten stehen immer im Stand, auch wenn die Wahl gerade nicht greift:
     // Wer sie beim Wechsel des Schrittes aus dem Baum nähme, baute sie danach
     // neu auf und setzte dabei den Bildlauf zurück.
     wege: wege.map((eintrag) => ({
@@ -207,6 +257,15 @@ export function zeitnahmestand({
     })),
     weg,
     wahlOffen: inRuhe,
+    // **Die Wahl des Verfahrens steht, wo die Messarten stehen**, seit 4T-0307: Die
+    // Messarten eröffnen den Durchgang, und eine Wahl danach käme zu spät. Während
+    // des Durchgangs nennt der Stand das festgehaltene Verfahren weiter, damit
+    // die Marke es zeigen kann.
+    verfahren: verfahren.map((kennung) => ({
+      kennung,
+      gewaehlt: kennung === gewaehltesVerfahren,
+    })),
+    gewaehltesVerfahren: verfahren.length > 0 ? gewaehltesVerfahren : null,
     losOffen: schritt === ZEITSCHRITTE.VORBEREITET,
     // **Der Griff für das vorzeitige Ende der Inspektion**, seit 4T-0148. Er
     // steht allein dort: `start` weist ihn in jeder anderen Phase ab, und eine
@@ -214,17 +273,17 @@ export function zeitnahmestand({
     jetztOffen: schritt === ZEITSCHRITTE.INSPEKTION,
     abbruchOffen: !inRuhe,
     // **Am eigenen Würfel beendet allein der Anwender**, und das ist die eine
-    // Frage, die der Weg trennt. Am Bildschirm hält der gelöste Zustand die Uhr
+    // Frage, die die Messart trennt. Am Bildschirm hält der gelöste Zustand die Uhr
     // an; ein Griff daneben hielte sie an, ohne dass gelöst wäre.
     //
-    // **In der Inspektion steht er auf keinem der beiden Wege**, denn `finish`
+    // **In der Inspektion steht er in keiner der beiden Messarten**, denn `finish`
     // greift allein in der Messung: Wer ihn dort drückte, hielte eine Uhr an,
     // die noch nicht läuft.
     fertigOffen: schritt === ZEITSCHRITTE.LAEUFT && gewaehlterWeg?.beendetSelbst === true,
     // **Die Uhr steht im Ergebnisschritt still und nicht auf der Ergebniszahl.**
     // Beide zeigten dieselbe Zeit, und zwei Knoten mit einer Zahl sind zwei
-    // Wahrheiten über sie. Die genaue Zahl steht im Ergebnis, das seinen Weg
-    // mitnennt; die laufende Uhr nennt ihn nicht, denn dort steht er darüber.
+    // Wahrheiten über sie. Die genaue Zahl steht im Ergebnis, das seine Messart
+    // mitnennt; die laufende Uhr nennt sie nicht, denn dort steht sie darüber.
     //
     // **In der Inspektion zeigt dasselbe Feld die verbleibende Frist**, seit
     // 4T-0148 und mit eigener Art: Die Zahl steht dort für etwas anderes, und
@@ -247,7 +306,7 @@ export function zeitnahmestand({
       schritt === ZEITSCHRITTE.FERTIG
         ? { weg: ergebnis.weg, ms: ergebnis.dauer, stellen: STELLEN_ERGEBNIS }
         : null,
-    // Der Schlüssel des Hinweises und nicht sein Wortlaut. Die beiden Wege
+    // Der Schlüssel des Hinweises und nicht sein Wortlaut. Die beiden Messarten
     // verlangen Verschiedenes: Am Bildschirm hält die Uhr von selbst an, am
     // eigenen Würfel drückt der Anwender. Ein Hinweis für beide träfe keinen.
     hinweis: inRuhe ? schritt : `${schritt}.${weg}`,
@@ -289,7 +348,7 @@ export function alsZeitpunkt(iso, gebiet) {
 }
 
 /**
- * Wie viele Versuche die Liste je Weg zeigt.
+ * Wie viele Versuche die Liste je Messart zeigt.
  *
  * **Zwölf, und die Zahl ist begründet:** Es ist das größere der beiden Fenster
  * aus `AVERAGE_WINDOWS`, und damit sieht der Anwender genau die Versuche, aus
@@ -297,8 +356,8 @@ export function alsZeitpunkt(iso, gebiet) {
  * Product Owner am 2026-09-03.
  *
  * **Alle zu zeigen ist nicht darstellbar.** Der Verlauf hält bis zu
- * `HISTORY_LIMIT` Versuche je Weg, und tausend Zeilen wären gemessen über
- * 21 000 px; mit zwölf Zeilen je Weg steht der Bereich bei 1125 px. **Fünf
+ * `HISTORY_LIMIT` Versuche je Messart, und tausend Zeilen wären gemessen über
+ * 21 000 px; mit zwölf Zeilen je Messart steht der Bereich bei 1125 px. **Fünf
  * wäre die halbe Auskunft**, denn der Durchschnitt über zwölf stünde dann über
  * einer Liste, die ihn nicht belegt.
  *
@@ -310,7 +369,7 @@ export function alsZeitpunkt(iso, gebiet) {
 export const VERLAUF_ZEILEN = 12;
 
 /** Ein abgelegter Versuch, wie die Anzeige ihn liest. */
-const alsVersuch = ({ index, duration, at }) => ({
+const alsVersuch = ({ index, duration, at, method = null }) => ({
   // **Die laufende Nummer und die Stelle sind zwei Dinge und nicht eines.** Der
   // Anwender zählt seine Durchgänge von eins an, und das ist die Auskunft; die
   // Stelle im Bestand beginnt bei null und ist der Griff, mit dem `discard` in
@@ -321,13 +380,15 @@ const alsVersuch = ({ index, duration, at }) => ({
   stelle: index,
   ms: duration,
   zeitpunkt: at,
+  // Das Verfahren seit 4T-0307, `null` für einen Versuch ohne Angabe.
+  verfahren: method,
 });
 
 /**
  * Rechnet den Stand des Zeitverlaufs.
  *
- * `wege` ist die vollständige Liste der Wege wie bei `zeitnahmestand`,
- * `verlauf` die Auskunft je Weg, wie die Verdrahtung sie aus `timing/history.js`
+ * `wege` ist die vollständige Liste der Messarten wie bei `zeitnahmestand`,
+ * `verlauf` die Auskunft je Messart, wie die Verdrahtung sie aus `timing/history.js`
  * holt: `{ kennung, versuche, bestzeit, schnitte }` mit den Versuchen als
  * `{ index, duration, at }` in der Reihenfolge des Entstehens, der Bestzeit in
  * derselben Gestalt oder `null` und den Schnitten als `{ fenster, ms }`, wobei
@@ -335,7 +396,7 @@ const alsVersuch = ({ index, duration, at }) => ({
  *
  * **Sie rechnet und reicht nicht durch:** die laufende Nummer je Versuch, die
  * Reihenfolge der Anzeige, die Grenze der gezeigten Zeilen, wie viele darüber
- * hinaus abgelegt sind, ob ein Weg leer ist und ob es überhaupt einen Versuch
+ * hinaus abgelegt sind, ob eine Messart leer ist und ob es überhaupt einen Versuch
  * gibt.
  *
  * **Der jüngste Versuch steht oben.** Abgelegt wird in der Reihenfolge des
@@ -345,12 +406,12 @@ const alsVersuch = ({ index, duration, at }) => ({
  *
  * **Eine fehlende Auskunft ist ein Befund und keine leere Liste**, wie die
  * fehlenden Messwerte in `trainingsstand`. Sie kann nur aus einem Fehler der
- * Verdrahtung stammen, und ein stiller Rückfall sähe aus wie ein Weg, auf dem
- * noch nie gemessen wurde.
+ * Verdrahtung stammen, und ein stiller Rückfall sähe aus wie eine Messart, in
+ * der noch nie gemessen wurde.
  */
 export function zeitverlaufstand({ wege, verlauf = [], zeilen = VERLAUF_ZEILEN } = {}) {
   if (!Array.isArray(wege) || wege.length === 0) {
-    throw new RangeError('Ohne Weg gibt es keinen Verlauf');
+    throw new RangeError('Ohne Messart gibt es keinen Verlauf');
   }
   if (!Number.isInteger(zeilen) || zeilen < 1) {
     throw new RangeError(`Keine Zahl gezeigter Versuche: ${zeilen}`);
@@ -359,7 +420,7 @@ export function zeitverlaufstand({ wege, verlauf = [], zeilen = VERLAUF_ZEILEN }
   const gerechnet = wege.map(({ kennung }) => {
     const auskunft = auskunftVon.get(kennung);
     if (auskunft === undefined) {
-      throw new RangeError(`Ohne Auskunft für den Weg: ${kennung}`);
+      throw new RangeError(`Ohne Auskunft für die Messart: ${kennung}`);
     }
     const versuche = auskunft.versuche ?? [];
     const gezeigt = versuche.slice(-zeilen).reverse().map(alsVersuch);
@@ -374,6 +435,15 @@ export function zeitverlaufstand({ wege, verlauf = [], zeilen = VERLAUF_ZEILEN }
       schnitte: (auskunft.schnitte ?? []).map(({ fenster, ms }) => ({
         fenster,
         ms: ms ?? null,
+      })),
+      // **Bestzeit und Durchschnitte je Verfahren**, seit 4T-0307, in der
+      // Reihenfolge, in der die Verdrahtung sie bringt. Die Anzeige liest
+      // allein diese; die beiden Felder darüber bleiben für eine Auskunft ohne
+      // Verfahren und sind dann die der Versuche ohne Angabe.
+      jeVerfahren: (auskunft.jeVerfahren ?? []).map((eintrag) => ({
+        verfahren: eintrag.verfahren,
+        bestzeit: eintrag.bestzeit ? alsVersuch(eintrag.bestzeit) : null,
+        schnitte: (eintrag.schnitte ?? []).map(({ fenster, ms }) => ({ fenster, ms: ms ?? null })),
       })),
       zeilen: gezeigt,
       // Wie viele Versuche abgelegt sind, wenn die Liste nicht alle zeigt.
@@ -440,6 +510,19 @@ export function zeitsignal({ vorher = null, jetzt = null, weg = null, wege = [] 
  * dass daraufhin verwürfelt wird, entscheidet die Verdrahtung, und sie
  * entscheidet auch, was mit einer abgelehnten Rückfrage geschieht.
  */
+/**
+ * Der Name eines Verfahrens, seit 4T-0307.
+ *
+ * **Aus den Namen der Bereiche und nicht aus eigenen Bausteinen**: `bereich.cfop`,
+ * `bereich.roux` und `bereich.zz` benennen die Verfahren in Marke und Wahl, und
+ * `bereich.anfaengerverfahren` den Bereich des Anfängerverfahrens. Ein zweiter
+ * Satz Namen liefe ihnen davon. `null` ist ein Versuch ohne Angabe.
+ */
+export function verfahrensname(verfahren, text) {
+  if (verfahren === null) return text('zeitnahme.verfahrenOhne');
+  return text(verfahren === 'beginner' ? 'bereich.anfaengerverfahren' : `bereich.${verfahren}`);
+}
+
 export function erzeugeZeitnahmeBereich(dokument, handlungen) {
   const knoten = dokument.createElement('div');
   knoten.className = 'zeitnahme';
@@ -463,10 +546,22 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
   // **Eine Reihe von Schaltflächen und keine Segmente.** Der Segmentschalter
   // des Trainings hält einen Zustand, der zwischen den Aufgaben stehen bleibt;
   // diese beiden eröffnen einen Durchgang und sind damit Griffe wie
-  // «Verwürfeln». Der Weg gehört zum Versuch und nicht zur Person, entschieden
+  // «Verwürfeln». Die Messart gehört zum Versuch und nicht zur Person, entschieden
   // vom Product Owner am 2026-09-02.
+  // Die Wahl des Verfahrens, 4T-0307. **Ein Segmentschalter und keine
+  // Schaltflächen**, anders als die Messarten darunter: Sie eröffnet keinen
+  // Durchgang, sondern bleibt zwischen den Durchgängen stehen, und genau das
+  // ist die Bauart des Segmentschalters im Training. **Sie steht über den
+  // Messarten**, denn die Messarten eröffnen den Durchgang, und das Verfahren gehört zu
+  // ihm.
+  const verfahrenMarke = bau('p', 'zeitnahme-verfahren-marke', knoten);
+  const verfahrenKnoten = bau('div', 'segmente zeitnahme-verfahren', knoten);
+  verfahrenKnoten.role = 'group';
+  /** Die Segmente der Verfahren, nach Kennung. Sie entstehen einmal. */
+  const verfahrenSegmente = new Map();
+
   const wegeKnoten = bau('div', 'datei-reihe zeitnahme-wege', knoten);
-  /** Die Schaltflächen der Wege, nach Kennung. Sie entstehen einmal. */
+  /** Die Schaltflächen der Messarten, nach Kennung. Sie entstehen einmal. */
   const wegSchaltflaechen = new Map();
 
   const wegMarke = bau('p', 'zeitnahme-weg leise', knoten);
@@ -477,7 +572,11 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
   // und seit 4T-0148 wechselt er mit der Art: Dieselbe Stelle zeigt in der
   // Inspektion die verbleibende Frist, und «Verstrichene Zeit» wäre dort das
   // Gegenteil dessen, was dasteht.
+  //
+  // **`timer` ist die Rolle dafür**, seit 4T-0767: Sie trägt einen Namen, den
+  // ein Absatz nicht tragen darf, und ist von sich aus stumm.
   const uhrKnoten = bau('p', 'zeitnahme-uhr', knoten);
+  uhrKnoten.setAttribute('role', 'timer');
 
   // **Das Ergebnis dagegen wird angesagt**, wie die Rückmeldung im
   // Stufenbereich: Es erscheint einmal, und wer beim Lösen den Blick am Würfel
@@ -485,14 +584,36 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
   const ergebnisKnoten = bau('p', 'zeitnahme-ergebnis', knoten);
   ergebnisKnoten.setAttribute('role', 'status');
 
+  // **Die Verwürfelung steht bei dem Knopf, vor dem sie gebraucht wird**, seit 4T-0850:
+  // Am eigenen Würfel dreht der Anwender sie nach. Bis dahin stand sie allein unter den
+  // Zugtasten, am Telefon mehrere Bildschirme entfernt.
+  const folgeKnoten = bau('p', 'verwuerfelung', knoten);
+  const folgeMarke = bau('span', '', folgeKnoten);
+  folgeKnoten.append(' ');
+  const folgeZuege = bau('span', 'notation', folgeKnoten);
+
   const steuerung = bau('div', 'datei-reihe zeitnahme-steuerung', knoten);
   const knopfLos = knopf(steuerung, () => handlungen.starte());
   const knopfJetzt = knopf(steuerung, () => handlungen.jetzt());
-  const knopfFertig = knopf(steuerung, () => handlungen.beende());
-  const knopfAbbruch = knopf(steuerung, () => handlungen.brich());
+  let beginn = null;
+  let gemessenerWeg = null;
+  const nachDerSchonfrist = (handlung) => () => {
+    if (beginn === null || performance.now() - beginn >= SCHONFRIST) handlung();
+  };
+  const knopfFertig = knopf(
+    steuerung,
+    nachDerSchonfrist(() => handlungen.beende()),
+  );
+  const knopfAbbruch = knopf(
+    steuerung,
+    nachDerSchonfrist(() => handlungen.brich()),
+  );
   knopfAbbruch.className = 'ruhend';
 
+  // **Angesagt**, seit 4T-0798: Nach der Inspektionszeit beginnt die Messung von
+  // selbst, und der Ton dazu ist ab Werk aus.
   const hinweisKnoten = bau('p', 'erklaerung', knoten);
+  hinweisKnoten.setAttribute('role', 'status');
 
   // Der Verlauf, aus 4T-0153. **Er steht unter dem Hinweis und nicht über der
   // Steuerung.** Sonst schöbe er die Griffe «Jetzt starten», «Fertig» und
@@ -502,7 +623,7 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
   // **Ein Aufklapper, zugeklappt als Vorgabe**, entschieden vom Product Owner
   // am 2026-09-03 auf eine Messung hin: Zugeklappt kostet der Verlauf 49 px und
   // der Bereich steht in Ruhe bei 263 px statt 214; offen kostet er bei zwölf
-  // Zeilen je Weg 911 px und bringt den Bereich auf 1125 px, mehr als eine
+  // Zeilen je Messart 911 px und bringt den Bereich auf 1125 px, mehr als eine
   // Bildschirmhöhe des Messfalls. Dieselbe Lage und dieselbe Entscheidung wie
   // bei der Messwerte-Tabelle des Trainings seit 4T-0143.
   //
@@ -517,15 +638,30 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
   const verlaufErklaerung = bau('p', 'erklaerung', verlaufKlappe);
 
   /**
-   * Die Stücke je Weg, nach Kennung.
+   * Die Stücke je Messart, nach Kennung.
    *
-   * **Sie entstehen einmal**, wie die Schaltflächen der Wege: Es gibt genau
-   * zwei Wege, und sie wechseln nicht. Was je Zeichnung wechselt, sind die
+   * **Sie entstehen einmal**, wie die Schaltflächen der Messarten: Es gibt genau
+   * zwei Messarten, und sie wechseln nicht. Was je Zeichnung wechselt, sind die
    * Texte und die Zeilen der Tabelle.
    */
   const verlaufWege = new Map();
 
-  // Das Löschen des ganzen Verlaufs, 4T-0154. **Es steht unter den beiden Wegen
+  /**
+   * Verwirft den Versuch eines Griffs, aber keinen zweiten gleich danach.
+   *
+   * **Derselbe Griff steht danach am nächsten Versuch**, und ohne Rückfrage nahm
+   * ein Doppelklick deshalb zwei Zeiten, seit Release 2, behoben mit 4T-0802.
+   */
+  let verworfenUm = -Infinity;
+  function verwirfEinen(kennung, griff) {
+    const stelle = Number(griff.dataset.stelle);
+    if (!Number.isInteger(stelle) || performance.now() - verworfenUm < DOPPELKLICK) return false;
+    verworfenUm = performance.now();
+    handlungen.verwirf(kennung, stelle);
+    return true;
+  }
+
+  // Das Löschen des ganzen Verlaufs, 4T-0154. **Es steht unter den beiden Messarten
   // und in derselben Klappe**, denn was es löscht, ist das, was darüber steht;
   // im Bereich «Bedienung» stünde es zwei Bereiche entfernt von den Zeiten, die
   // es trifft. Dieselbe Lage und dieselbe Begründung wie beim Zurücksetzen der
@@ -538,15 +674,15 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
   const knopfLoeschen = knopf(loeschenReihe, () => handlungen.loesche());
   knopfLoeschen.className = 'ruhend';
 
-  /** Baut die Stücke eines Weges und hängt sie vor die Reihe zum Löschen. */
+  /** Baut die Stücke einer Messart und hängt sie vor die Reihe zum Löschen. */
   function baueVerlaufWeg() {
     // **Eingefügt und nicht angehängt**, denn die Reihe zum Löschen steht
-    // bereits da und gehört unter die Wege. Ein Anhängen schöbe sie über sie.
+    // bereits da und gehört unter die Messarten. Ein Anhängen schöbe sie über sie.
     const block = dokument.createElement('div');
     block.className = 'zeitnahme-verlauf-weg';
     verlaufKlappe.insertBefore(block, loeschenReihe);
     const marke = bau('h4', 'zeitnahme-verlauf-wegmarke', block);
-    // **Der eigene Wortlaut für den leeren Weg**, entschieden vom Product Owner
+    // **Der eigene Wortlaut für die leere Messart**, entschieden vom Product Owner
     // am 2026-09-03 in derselben Haltung wie bei `averageOf`: Kein Versuch ist
     // nicht dasselbe wie eine Zeit von null.
     const leer = bau('p', 'zeitnahme-verlauf-leer', block);
@@ -556,17 +692,23 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
     // Tabelle sie über `scope` bekommt. Eine Zeile aus Fließtext müsste sie in
     // jedem Wert wiederholen.
     const kennzahlen = bau('dl', 'zeitnahme-verlauf-kennzahlen', block);
-    const tabelle = bau('table', 'zeitnahme-verlauf-tabelle', block);
+    // **Ein Rahmen um die Tabelle**, seit 4T-0371: Er rollt waagerecht, wo fünf
+    // Spalten nicht nebeneinander passen, etwa bei 390 px. Die Tabelle bleibt
+    // dabei eine Tabelle, für die Vorlesehilfe wie für das Auge.
+    const rahmen = bau('div', 'zeitnahme-verlauf-rahmen', block);
+    const tabelle = bau('table', 'zeitnahme-verlauf-tabelle', rahmen);
     const kopfteil = dokument.createElement('thead');
     const kopf = dokument.createElement('tr');
     kopfteil.append(kopf);
     // **Vier Spalten seit 4T-0154**, die vierte für den Griff zum Verwerfen.
     // Ihre Kopfzelle bleibt leer: Sie benennt keine Auskunft, sondern trägt
     // eine Handlung, und ein Wort darüber stünde einmal für zwölf gleiche
-    // Griffe.
-    const spalten = ['nummer', 'zeit', 'zeitpunkt', 'griff'].map(() => {
-      const zelle = dokument.createElement('th');
-      zelle.scope = 'col';
+    // Griffe. **Sie ist deshalb auch kein `th`**, seit 4T-0767: Ein leerer Kopf
+    // kündigt der Vorlesehilfe eine Auskunft an, die es nicht gibt.
+    // **Fünf seit 4T-0307**, das Verfahren zwischen Zeit und Zeitpunkt.
+    const spalten = ['nummer', 'zeit', 'verfahren', 'zeitpunkt', 'griff'].map((art) => {
+      const zelle = dokument.createElement(art === 'griff' ? 'td' : 'th');
+      if (art !== 'griff') zelle.scope = 'col';
       kopf.append(zelle);
       return zelle;
     });
@@ -584,6 +726,8 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
     nummer.className = 'zeitnahme-verlauf-nummer';
     const zeit = dokument.createElement('td');
     zeit.className = 'zeitnahme-verlauf-zeit';
+    const verfahren = dokument.createElement('td');
+    verfahren.className = 'zeitnahme-verlauf-verfahren';
     const zeitpunkt = dokument.createElement('td');
     zeitpunkt.className = 'zeitnahme-verlauf-zeitpunkt';
     const griffZelle = dokument.createElement('td');
@@ -592,14 +736,11 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
     // damit sich von Hand prüfen lässt, welcher Griff welchen Versuch verwirft,
     // ohne den Wortlaut der Sprache zu kennen. Dieselbe Bauform wie `data-fall`
     // an den Zeilen der Messwerte-Tabelle und `data-weg` an der Wahl darüber.
-    const griff = knopf(griffZelle, () => {
-      const stelle = Number(griff.dataset.stelle);
-      if (Number.isInteger(stelle)) handlungen.verwirf(kennung, stelle);
-    });
+    const griff = knopf(griffZelle, () => verwirfEinen(kennung, griff));
     griff.className = 'zeitnahme-verlauf-verwerfen';
-    zeile.append(nummer, zeit, zeitpunkt, griffZelle);
+    zeile.append(nummer, zeit, verfahren, zeitpunkt, griffZelle);
     rumpf.append(zeile);
-    return { zeile, nummer, zeit, zeitpunkt, griff };
+    return { zeile, nummer, zeit, verfahren, zeitpunkt, griff };
   }
 
   /** Ein Paar aus Name und Wert in der Kennzahlenliste. */
@@ -616,18 +757,44 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
     // dieselbe Zelle gehört: Ein `button` als Geschwister des `dd` wäre in
     // einer Beschreibungsliste kein zulässiger Inhalt.
     const zahl = bau('span', 'zeitnahme-verlauf-wert', wert);
+    // Was die Vorlesehilfe statt der Zahl sagt, seit 4T-0767 als Text daneben.
+    // **Nicht als Name an der Zahl**: Ein `span` hat keine Rolle, darf keinen
+    // Namen tragen, und eine Vorlesehilfe darf ihn übergehen.
+    const gelesen = bau('span', 'nur-gelesen', wert);
     // **Auch die Bestzeit lässt sich verwerfen**, entschieden vom Product Owner
     // am 2026-09-03. Sie wird über alle gehaltenen Versuche gerechnet und kann
     // älter sein als die gezeigte Liste; ein versehentlich beendeter Versuch
     // von einer Sekunde wäre sonst nach zwölf weiteren Durchgängen dauerhaft
     // Bestzeit und nicht mehr zu löschen. **Nur die Bestzeit trägt einen
     // Griff**, denn ein Durchschnitt ist kein Versuch und hat keine Stelle.
+    //
+    // Danach auf den Kopf der Klappe, seit 4T-0803: Derselbe Griff steht womöglich
+    // an der Bestzeit eines anderen Verfahrens.
     const griff = knopf(wert, () => {
-      const stelle = Number(griff.dataset.stelle);
-      if (Number.isInteger(stelle)) handlungen.verwirf(kennung, stelle);
+      if (verwirfEinen(kennung, griff) && griff.matches(':focus-visible')) uebergib(verlaufMarke);
     });
     griff.className = 'zeitnahme-verlauf-verwerfen';
-    return { marke, zahl, griff };
+    return { marke, zahl, gelesen, griff };
+  }
+
+  function baueVerfahren(stand, text) {
+    if (verfahrenSegmente.size !== stand.verfahren.length) {
+      verfahrenKnoten.textContent = '';
+      verfahrenSegmente.clear();
+      for (const eintrag of stand.verfahren) {
+        const element = knopf(verfahrenKnoten, () => handlungen.waehleVerfahren(eintrag.kennung));
+        // Die Kennung am Knoten, wie bei den Messarten, damit sich von Hand prüfen
+        // lässt, welches Verfahren gewählt ist.
+        element.dataset.verfahren = eintrag.kennung;
+        verfahrenSegmente.set(eintrag.kennung, element);
+      }
+    }
+    for (const eintrag of stand.verfahren) {
+      const element = verfahrenSegmente.get(eintrag.kennung);
+      beschrifte(element, verfahrensname(eintrag.kennung, text));
+      element.setAttribute('aria-pressed', String(eintrag.gewaehlt));
+    }
+    verfahrenKnoten.setAttribute('aria-label', text('zeitnahme.verfahrenMarke'));
   }
 
   function baueWege(stand, text) {
@@ -636,14 +803,14 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
       wegSchaltflaechen.clear();
       for (const eintrag of stand.wege) {
         const element = knopf(wegeKnoten, () => handlungen.waehle(eintrag.kennung));
-        // Die Kennung am Knoten, damit sich von Hand prüfen lässt, welcher Weg
+        // Die Kennung am Knoten, damit sich von Hand prüfen lässt, welche Messart
         // gewählt wurde, ohne den Wortlaut der Sprache zu kennen.
         element.dataset.weg = eintrag.kennung;
         wegSchaltflaechen.set(eintrag.kennung, element);
       }
     }
     for (const eintrag of stand.wege) {
-      wegSchaltflaechen.get(eintrag.kennung).textContent = text(`zeitnahme.weg.${eintrag.kennung}`);
+      beschrifte(wegSchaltflaechen.get(eintrag.kennung), text(`zeitnahme.weg.${eintrag.kennung}`));
     }
   }
 
@@ -657,17 +824,35 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
      * festgehalten, wie bei den Schwesterbereichen: Die Sprache lässt sich
      * umschalten, und ein festgehaltener Verweis zeigte danach auf die alte.
      */
-    zeige({ stand, text }) {
+    zeige({ stand, text, folge = null }) {
+      const gibFokusWeiter = merkeFokus(knoten);
+      folgeKnoten.hidden = folge === null;
+      beschrifte(folgeMarke, folge === null ? '' : text('verlauf.verwuerfelungMarke'));
+      beschrifte(folgeZuege, folge ?? '');
+      const misst = stand.abbruchOffen && !stand.losOffen && !stand.jetztOffen;
+      if (!misst) beginn = null;
+      else beginn ??= performance.now();
+      baueVerfahren(stand, text);
+      const verfahrenOffen = stand.wahlOffen && stand.verfahren.length > 0;
+      verfahrenKnoten.hidden = !verfahrenOffen;
+      verfahrenMarke.hidden = !verfahrenOffen;
+      verfahrenMarke.textContent = verfahrenOffen ? text('zeitnahme.verfahrenMarke') : '';
       baueWege(stand, text);
       wegeKnoten.hidden = !stand.wahlOffen;
 
       // **Der verborgene Knoten wird geleert und nicht nur verborgen**, Lehre
       // 16 in Abschnitt 14.5 der Konventionen: `hidden` nimmt ihn aus der
-      // Darstellung und nicht aus dem Dokument. Ein stehen gebliebener Weg
+      // Darstellung und nicht aus dem Dokument. Eine stehen gebliebene Messart
       // benennte nach dem Abbruch einen Durchgang, den es nicht mehr gibt.
+      // **Mit dem Verfahren**, seit 4T-0307: Die Wahl ist während des
+      // Durchgangs verborgen, und die Marke sagt, unter welchem er abgelegt wird.
       const wegSteht = !stand.wahlOffen && stand.weg !== null;
       wegMarke.hidden = !wegSteht;
-      wegMarke.textContent = wegSteht ? text(`zeitnahme.weg.${stand.weg}`) : '';
+      wegMarke.textContent = !wegSteht
+        ? ''
+        : stand.gewaehltesVerfahren === null
+          ? text(`zeitnahme.weg.${stand.weg}`)
+          : `${text(`zeitnahme.weg.${stand.weg}`)} · ${verfahrensname(stand.gewaehltesVerfahren, text)}`;
 
       uhrKnoten.hidden = stand.uhr === null;
       uhrKnoten.textContent =
@@ -687,35 +872,46 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
       }
 
       ergebnisKnoten.hidden = stand.ergebnis === null;
-      // **Das Ergebnis nennt seinen Weg**, und das ist AK6 von S-0029: Zeiten
+      // **Das Ergebnis nennt seine Messart**, und das ist AK6 von S-0029: Zeiten
       // am Bildschirm und am eigenen Würfel werden getrennt ausgewiesen. Eine
       // nackte Zahl ließe die beiden nebeneinander stehen, als wären sie
       // dasselbe.
-      ergebnisKnoten.textContent =
+      const ergebnis =
         stand.ergebnis === null
           ? ''
           : text('zeitnahme.ergebnis', {
               weg: text(`zeitnahme.weg.${stand.ergebnis.weg}`),
-              zeit: alsZeit(stand.ergebnis.ms, {
+              zeit: alsZeitMitEinheit(stand.ergebnis.ms, {
                 stellen: stand.ergebnis.stellen,
                 trenner: text('zeitnahme.trenner'),
               }),
             });
+      beschrifte(ergebnisKnoten, ergebnis);
 
+      // Nur bei einer Änderung, denn das hier läuft im Takt des Zeichnens und nähme
+      // Safari sonst jeden Klick, siehe `beschrifte`.
       knopfLos.hidden = !stand.losOffen;
-      knopfLos.textContent = text('zeitnahme.los');
+      beschrifte(knopfLos, text('zeitnahme.los'));
       knopfJetzt.hidden = !stand.jetztOffen;
-      knopfJetzt.textContent = text('zeitnahme.jetzt');
+      beschrifte(knopfJetzt, text('zeitnahme.jetzt'));
       knopfFertig.hidden = !stand.fertigOffen;
-      knopfFertig.textContent = text('zeitnahme.fertig');
+      beschrifte(knopfFertig, text('zeitnahme.fertig'));
       knopfAbbruch.hidden = !stand.abbruchOffen;
-      knopfAbbruch.textContent = text('zeitnahme.abbrechen');
+      beschrifte(knopfAbbruch, text('zeitnahme.abbrechen'));
       // Die Reihe trägt einen Abstand nach oben; ohne eine sichtbare
       // Schaltfläche stünde er als Lücke da.
       steuerung.hidden =
         !stand.losOffen && !stand.jetztOffen && !stand.fertigOffen && !stand.abbruchOffen;
 
-      hinweisKnoten.textContent = text(`zeitnahme.hinweis.${stand.hinweis}`);
+      // Nur bei einer Änderung, auch wegen der Vorlesehilfe: Chromium überspringt
+      // denselben Satz von selbst, gemessen; für andere Browser ist es nicht geprüft.
+      beschrifte(hinweisKnoten, text(`zeitnahme.hinweis.${stand.hinweis}`));
+
+      // Nach dem Ende auf die Messart, in der gemessen wurde. «Abbrechen» ist nie ein
+      // Ziel, seit 4T-0803: Am Bildschirm ist es während der Messung das einzige, und
+      // ein Druck darauf verwürfe den Versuch.
+      if (!stand.wahlOffen && stand.weg !== null) gemessenerWeg = stand.weg;
+      gibFokusWeiter(knopfJetzt, knopfFertig, knopfLos, wegSchaltflaechen.get(gemessenerWeg));
     },
 
     /**
@@ -733,6 +929,8 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
      * Satz, dass noch nichts gemessen wurde, und die Vorlesehilfe fände sie.
      */
     zeigeVerlauf({ verlauf, text }) {
+      const aktiv = dokument.activeElement;
+      const gibFokusWeiter = merkeFokus(verlaufKlappe);
       verlaufTitel.textContent = text('zeitnahme.verlaufMarke');
       verlaufErklaerung.textContent = text('zeitnahme.verlaufErklaerung');
       const gebiet = text('zeitnahme.gebiet');
@@ -745,31 +943,56 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
         stuecke.leer.hidden = !weg.leer;
         stuecke.leer.textContent = weg.leer ? text('zeitnahme.verlaufLeer') : '';
 
-        // Die Kennzahlen: die Bestzeit und je Fenster ein Durchschnitt.
-        const werte = [
+        // Die Kennzahlen: **je Verfahren** die Bestzeit und je Fenster ein
+        // Durchschnitt, seit 4T-0307, damit keine Zahl zwei Verfahren mischt,
+        // AK3 von S-0067. Ein Verfahren ohne Versuch in dieser Messart fehlt.
+        // **Der Name vor dem vorhandenen Baustein, mit Mittelpunkt**, und kein
+        // eigener Baustein je Kennzahl: Die Bausteine für Bestzeit und Schnitt
+        // stehen seit 4T-0153, und der Mittelpunkt trennt in beiden Sprachen
+        // dasselbe, wie in der Marke des Durchgangs.
+        const nameVon = (verfahren) => verfahrensname(verfahren, text);
+        const werte = weg.jeVerfahren.flatMap((gruppe) => [
           {
-            marke: text('zeitnahme.verlaufBestzeit'),
-            ms: weg.bestzeit?.ms ?? null,
-            versuch: weg.bestzeit,
+            marke: `${nameVon(gruppe.verfahren)} · ${text('zeitnahme.verlaufBestzeit')}`,
+            ms: gruppe.bestzeit?.ms ?? null,
+            versuch: gruppe.bestzeit,
           },
-          ...weg.schnitte.map((schnitt) => ({
-            marke: text('zeitnahme.verlaufSchnitt', { fenster: schnitt.fenster }),
+          ...gruppe.schnitte.map((schnitt) => ({
+            marke: `${nameVon(gruppe.verfahren)} · ${text('zeitnahme.verlaufSchnitt', { fenster: schnitt.fenster })}`,
             ms: schnitt.ms,
             versuch: null,
           })),
-        ];
+        ]);
         while (stuecke.paare.length < werte.length) {
           stuecke.paare.push(baueVerlaufPaar(stuecke.kennzahlen, weg.kennung));
         }
         stuecke.kennzahlen.hidden = weg.leer;
         for (const [stelle, paar] of stuecke.paare.entries()) {
-          const wert = werte[stelle];
+          // **Ein Paar über die Zahl der Werte hinaus wird geleert und
+          // verborgen**, seit 4T-0307: Die Zahl der Verfahren sinkt, wenn ein
+          // Versuch verworfen wird, und ein stehen gebliebenes Paar nennte eine
+          // Bestzeit, die es nicht mehr gibt. Lehre 16 in 14.5.
+          const wert = werte[stelle] ?? null;
+          paar.marke.parentElement.hidden = wert === null;
+          if (wert === null) {
+            paar.marke.textContent = '';
+            paar.zahl.textContent = '';
+            paar.zahl.removeAttribute('aria-hidden');
+            paar.zahl.removeAttribute('title');
+            paar.gelesen.textContent = '';
+            paar.griff.hidden = true;
+            paar.griff.textContent = '';
+            delete paar.griff.dataset.stelle;
+            continue;
+          }
           paar.marke.textContent = weg.leer ? '' : wert.marke;
           paar.zahl.textContent = weg.leer
             ? ''
             : wert.ms === null
               ? text('zeitnahme.verlaufKeinWert')
               : text('zeitnahme.verlaufZeit', { zeit: zeitText(wert.ms, text) });
+          if (wert.ms === null) paar.zahl.dataset.ohneZeit = '';
+          else delete paar.zahl.dataset.ohneZeit;
           // Der Griff zum Verwerfen, 4T-0154. **Nur die Bestzeit trägt einen**,
           // denn ein Durchschnitt ist kein Versuch und hat keine Stelle.
           const griffOffen = !weg.leer && wert.versuch !== null;
@@ -802,11 +1025,12 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
                   nummer: wert.versuch.nummer,
                   zeitpunkt: alsZeitpunkt(wert.versuch.zeitpunkt, gebiet),
                 });
+          paar.gelesen.textContent = gelesen ?? '';
           if (gelesen === null) {
-            paar.zahl.removeAttribute('aria-label');
+            paar.zahl.removeAttribute('aria-hidden');
             paar.zahl.removeAttribute('title');
           } else {
-            paar.zahl.setAttribute('aria-label', gelesen);
+            paar.zahl.setAttribute('aria-hidden', 'true');
             paar.zahl.title = gelesen;
           }
         }
@@ -815,7 +1039,7 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
         for (const [stelle, spalte] of stuecke.spalten.entries()) {
           // **Die vierte Kopfzelle bleibt leer**, seit 4T-0154: Sie steht über
           // dem Griff zum Verwerfen, und der benennt sich selbst.
-          const bezeichner = ['nummer', 'zeit', 'zeitpunkt'][stelle];
+          const bezeichner = ['nummer', 'zeit', 'verfahren', 'zeitpunkt'][stelle];
           spalte.textContent =
             weg.leer || bezeichner === undefined
               ? ''
@@ -835,10 +1059,11 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
             versuch === null
               ? ''
               : text('zeitnahme.verlaufZeit', { zeit: zeitText(versuch.ms, text) });
+          zeile.verfahren.textContent = versuch === null ? '' : nameVon(versuch.verfahren);
           zeile.zeitpunkt.textContent =
             versuch === null ? '' : alsZeitpunkt(versuch.zeitpunkt, gebiet);
           // **Der ganze Eintrag steht im vorgelesenen Namen einer Zelle**, wie
-          // bei der Messwerte-Tabelle: Eine Reihe aus «7», «1:34,27 s» und
+          // bei der Messwerte-Tabelle: Eine Reihe aus «7», «1:34,27» und
           // «03.09.2026, 14:32» liest die Vorlesehilfe als drei Zahlenkolonnen.
           const gelesen =
             versuch === null
@@ -893,6 +1118,11 @@ export function erzeugeZeitnahmeBereich(dokument, handlungen) {
       );
       knopfLoeschen.setAttribute('aria-label', `${knopfLoeschen.textContent}, ${zustand}`);
       knopfLoeschen.title = knopfLoeschen.getAttribute('aria-label');
+      // Nach dem Verwerfen der untersten Zeile auf die, die jetzt in **derselben**
+      // Tabelle unten steht, und ohne Versuche auf den Kopf der Klappe.
+      const reihen = [...verlaufWege.values()].map(({ zeilen }) => zeilen.map((z) => z.griff));
+      const eigene = reihen.find((griffe) => griffe.includes(aktiv)) ?? [];
+      gibFokusWeiter(...eigene.reverse(), verlaufMarke);
     },
   };
 }

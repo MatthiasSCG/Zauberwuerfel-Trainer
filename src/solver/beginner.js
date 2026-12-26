@@ -38,9 +38,11 @@
 //    unberührt außer der Ecke vorn oben rechts und setzt für Lektion 3 damit
 //    eine fertige erste Schicht oben voraus, während die Folge der Lektion 4
 //    eine erste Schicht unten verlangt. Das Zugmodell kennt keine
-//    Ganzdrehung, also muss eine der beiden Gruppen gespiegelt erscheinen.
-//    Gewählt ist die kleinere: Lektion 3 verwendet die an der waagerechten
-//    Achse gespiegelte Form `F' U' F U`. Sie stört nachgerechnet keine andere
+//    Ganzdrehung, also muss eine der beiden Gruppen umgeklappt erscheinen.
+//    Gewählt ist die kleinere: Lektion 3 verwendet die um die waagerechte
+//    Achse zwischen rechts und vorn halb gedrehte Form `F' U' F U`; eine
+//    Drehung und keine Spiegelung, denn der Drehsinn jedes Zuges bleibt, seit
+//    4T-0444 so benannt. Sie stört nachgerechnet keine andere
 //    Ecke und keine Kante der unteren Schicht; `R' D' R D` täte das dort und
 //    wäre unbrauchbar.
 // 2. **Vier Haltungen je Zugfolge.** Die zweite Schicht hat vier Lücken, die
@@ -71,7 +73,7 @@ import { validateFacelets } from '../core/validate.js';
  * Die Zugfolgen des Lernpfads, in der Haltung, in der sie hier stehen.
  *
  * Sieben Einträge für sechs gelernte Zugfolgen: `firstLayerCorner` ist die
- * gespiegelte Form von `cornerTwist`, siehe Festlegung 1 im Kopf der Datei.
+ * umgeklappte Form von `cornerTwist`, siehe Festlegung 1 im Kopf der Datei.
  * Sie stehen als Notationstext und nicht als Zug-Indizes, damit sie mit den
  * Lektionen abgleichbar bleiben und ein Tippfehler beim Laden auffällt.
  */
@@ -654,7 +656,7 @@ function solveByChain(run, key, goal, name) {
 /**
  * Die Ecken der letzten Schicht drehen, Lektion 8.
  *
- * Die obere Schicht wird nie gedreht, außer um die nächste Ecke an die
+ * Die obere Ebene wird nie gedreht, außer um die nächste Ecke an die
  * Arbeitsstelle zu bringen. Dass die untere Schicht zwischendurch zerstört
  * aussieht, gehört zum Verfahren: Die Summe der Eckendrehungen einer
  * lösbaren Lage ist durch drei teilbar, und daraus folgt, dass sich die

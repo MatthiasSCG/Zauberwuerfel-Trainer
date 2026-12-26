@@ -64,6 +64,8 @@
 // als gelungen gilt, ist die Art Rechnung, deren Fehler am Bild nicht
 // auffällt, weil ein zu viel freigegebener Knopf aussieht wie ein richtiger.
 
+import { merkeFokus } from './fokus.js';
+
 /**
  * Die vier Zustände, in denen eine Stufe in der Übersicht steht.
  *
@@ -213,6 +215,10 @@ export function stufenstand({
   fassungen = [],
   deckungMisst = false,
   nichtHinterlegt = false,
+  gedreht = false,
+  angerechnet = new Map(),
+  kantenSchlecht = false,
+  ohneGrundlage = false,
 }) {
   const index = uebersicht.findIndex((eintrag) => eintrag.key === laufend);
   if (index < 0) throw new RangeError(`Unbekannte Stufe: ${laufend}`);
@@ -285,6 +291,13 @@ export function stufenstand({
     // Fall gehört, und schränkte die Antwortmenge ein; dieselbe Verdeckung wie
     // beim Namen des Falls.
     nichtHinterlegt: nichtHinterlegt && !verdeckt,
+    // Seit 4T-0277: Bei ZZ sind an dieser Lage Kanten schlecht, und der Satz
+    // ohne Fall nennt den Weg dorthin statt «nichts zu tun».
+    kantenSchlecht: kantenSchlecht && !verdeckt,
+    // Seit 4T-0303: An dieser Lage steht noch nicht, worauf die Stufe aufbaut,
+    // und der Satz ohne Fall sagt das statt «nichts zu tun» oder eines Falls,
+    // den es nicht gibt.
+    ohneGrundlage: ohneGrundlage && !verdeckt,
     // **Steht überhaupt ein Satz an der Stelle des Falls?**
     //
     // Die Rechnung stand bis 4T-0196 im Bau-Teil und war dort nur als Text zu
@@ -297,7 +310,12 @@ export function stufenstand({
     // zählt, sagte das Maß nicht mehr, ob es überhaupt einen Fall zu finden
     // gäbe. Bei einer Stufe ohne Fallmenge stünde der Satz sonst dauerhaft da,
     // wo der Anwender ohne Fall arbeitet.
-    ohneFallSichtbar: (zurueckgehalten ? null : fall) === null && mitFaellen,
+    //
+    // **Bei gedrehtem Würfel schweigt der Satz**, seit 4T-0264 nach der
+    // Gegenprüfung von 3E-0076. Die Blicke lesen dann nicht, und «an dieser
+    // Lage ist nichts zu tun» wäre eine Behauptung über eine Lage, die niemand
+    // angesehen hat; warum nichts steht, sagt der Hinweis unter dem Tastenfeld.
+    ohneFallSichtbar: !gedreht && (zurueckgehalten ? null : fall) === null && mitFaellen,
     // Der Hinweis auf den Rückfall, 4T-0172. Ein Wahrheitswert und kein Text:
     // Die Worte stehen im Sprachbaum, wie überall in diesem Modul.
     rueckfall: rueckfallHinweis,
@@ -332,7 +350,16 @@ export function stufenstand({
       // Anwender sieht, welche Fälle ihm gelungen sind und welche fehlen. Eine
       // Zahl sagt ihm, wie weit er ist, und nicht, was als Nächstes zu üben
       // wäre.
-      faelle: faelle.map((einzeln) => ({ ...einzeln, gelungen: !fehlend.has(einzeln.kennung) })),
+      //
+      // **Seit 4T-0274 auch, woher ein Fall kommt**: `angerechnetAus` nennt den
+      // Pfad, in dem er gelungen ist, wenn es nicht dieser ist, sonst `null`;
+      // S-0053 AK6. Die Abbildung liefert `creditedOf`, und ein Fall, der hier
+      // fehlt, ist nirgends gelungen und wird nie als angerechnet geführt.
+      faelle: faelle.map((einzeln) => {
+        const gelungen = !fehlend.has(einzeln.kennung);
+        const aus = gelungen ? (angerechnet.get(einzeln.kennung) ?? null) : null;
+        return { ...einzeln, gelungen, angerechnetAus: aus };
+      }),
     },
     uebung: {
       offen: !eintrag.completed,
@@ -343,7 +370,7 @@ export function stufenstand({
     },
     // Eine abgeschlossene Stufe lässt sich nicht überspringen, und eine
     // gesperrte auch nicht.
-    ueberspringbar: eintrag.unlocked && !eintrag.completed,
+    ueberspringbar: eintrag.unlocked && !eintrag.completed && !eintrag.skipped,
     // An einer gesperrten Stufe steht stattdessen der Einstieg, 4T-0207, aus
     // demselben Grund wie im Lernpfad.
     einsteigbar: !eintrag.unlocked,
@@ -382,12 +409,13 @@ export function standsatz(stand, text) {
 /**
  * Baut den Stufenbereich und liefert seine Bedienung.
  *
- * `handlungen` trägt sechs Rückrufe: `waehle(kennung)`, `fuehreVor(folge)`,
- * `beginneUebung()`, `ueberspringe()`, seit 4T-0171 `waehleFassung(fassung)`
- * und seit 4T-0207 `steigeEin()`. Keiner liefert etwas zurück; was daraus
- * folgt, kommt beim nächsten `zeige` wieder herein.
+ * `handlungen` trägt neun Rückrufe: `waehle(kennung)`, `fuehreVor(folge)`,
+ * `beginneUebung()`, `ueberspringe()`, seit 4T-0171 `waehleFassung(fassung)`,
+ * seit 4T-0207 `steigeEin()`, seit 4T-0843 `geheWeiter(kennung)` und seit 4T-0928
+ * `uebeFall(kennung)` und `wiederhole()`. Was daraus folgt, kommt beim nächsten `zeige` wieder
+ * herein.
  *
- * **Sechs und nicht die neun des Lektionsbereichs.** Es fehlen die Meldung ohne
+ * **Neun und nicht die zehn des Lektionsbereichs.** Es fehlen die Meldung ohne
  * Würfelaufgabe, weil jede Stufe am Würfel prüfbar ist, die Hilfe auf Abruf,
  * die Vorführung einzelner Züge und der Rückweg in eine Lösung.
  */
@@ -411,8 +439,17 @@ export function erzeugeStufenbereich(dokument, handlungen) {
     return element;
   };
 
-  const zaehlung = bau('p', 'stufe-zaehlung leise', knoten);
+  // Wie man hier lernt, zuerst und auch an einer gesperrten Stufe, 4T-0928. Der Einstieg steht
+  // darunter und nicht mehr bei der Übung: Vor dem ersten Druck gibt es dort nichts zu üben, und
+  // zwischen Titel und Knopf lag der ganze Text.
+  const einleitung = bau('p', 'erklaerung stufe-einleitung', knoten);
+  const einstiegReihe = bau('div', 'datei-reihe stufe-einstieg', knoten);
+  // Zurückhaltend dargestellt, 4T-0207 und mit derselben Begründung wie im Lernpfad: Beim ersten
+  // Start steht der Bereich auf der gesperrten ersten Stufe, und ein hervorgehobener Einstieg wäre
+  // das Erste, was ein Einsteiger dort sieht. Gefunden am 2026-11-20 von der unabhängigen Prüfung.
+  const knopfEinsteigen = knopf('ruhend', einstiegReihe, () => handlungen.steigeEin());
 
+  const zaehlung = bau('p', 'stufe-zaehlung leise', knoten);
   // Ein Aufklapper wie beim Lektionsbereich seit 4T-0060, 4T-0061, und mit
   // derselben Zusage: **Der Zustand wird hier gehalten und in `zeige` nicht
   // angefasst.** `zeige` läuft bei jedem Zug, und ein Aufklapper, den es
@@ -448,6 +485,12 @@ export function erzeugeStufenbereich(dokument, handlungen) {
   // beiden Ebenen sollen unterscheidbar bleiben.
   const fallName = bau('h4', 'stufe-fall', klappe);
 
+  // Was die laufende Übung verlangt, 4T-0903. **Am Fall und nicht allein in der Meldung beim
+  // Knopf**: Zwischen beiden liegt die ganze Erklärung, und nach «Übung beginnen» passt nur
+  // eines ins Bild. Angesagt wird weiterhin die Meldung.
+  const zielKnoten = bau('p', 'stufe-ziel', klappe);
+  zielKnoten.hidden = true;
+
   // Der Hinweis auf den Rückfall, 4T-0172. **Am Fall und nicht bei der
   // Umschaltung**, denn er gilt der Lage, die gerade vorliegt, und nicht der
   // Stufe. Er steht unter dem Namen und über dem Text: Wer den Fall nicht
@@ -465,15 +508,23 @@ export function erzeugeStufenbereich(dokument, handlungen) {
 
   const uebungKnoten = bau('div', 'datei-reihe stufe-uebung', klappe);
   const knopfUeben = knopf('', uebungKnoten, () => handlungen.beginneUebung());
+  // Dieselbe Lage noch einmal, 4T-0928: Wer sich verdreht hat, bekam sonst einen anderen Fall.
+  const knopfGleiche = knopf('ruhend', uebungKnoten, () => handlungen.wiederhole());
+  // Der Weg weiter wie im Lektionsbereich, 4T-0843.
+  const knopfWeiter = knopf('', uebungKnoten, () =>
+    handlungen.geheWeiter(letzter.naechste.kennung),
+  );
   const knopfUeberspringen = knopf('ruhend', uebungKnoten, () => handlungen.ueberspringe());
-  // Der Einstieg, 4T-0207, an derselben Stelle, zurückhaltend dargestellt und
-  // mit derselben Begründung wie im Lernpfad. **Hier wiegt das schwerer**: Beim
-  // ersten Start steht der Übergang aufgeklappt auf der gesperrten ersten Stufe,
-  // und ein hervorgehobener Einstieg wäre das Erste, was ein Einsteiger dort
-  // sieht. Gefunden am 2026-11-20 von der unabhängigen Prüfung.
-  const knopfEinsteigen = knopf('ruhend', uebungKnoten, () => handlungen.steigeEin());
 
   const standKnoten = bau('p', 'stufe-stand', klappe);
+
+  // **Beim Knopf und nicht unter der Liste der Fälle**, 4T-0843: Die ist im vollen Umfang
+  // bis zu siebenundfünfzig Zeilen lang, und «Geschafft» stand darunter.
+  const rueckmeldungKnoten = bau('p', 'stufe-rueckmeldung', klappe);
+  rueckmeldungKnoten.hidden = true;
+  // Die Rückmeldung erscheint während des Übens und nicht auf Anforderung. Wer
+  // dabei den Blick am Würfel hat, bekommt sie sonst gar nicht mit.
+  rueckmeldungKnoten.setAttribute('role', 'status');
 
   // Die Wahl der Fassung, 4T-0171. **Über der Fallliste und unter dem Stand**,
   // und der Ort ist begründet: Die Fassung bestimmt, welche Fälle die Liste
@@ -515,14 +566,10 @@ export function erzeugeStufenbereich(dokument, handlungen) {
    */
   let deckungFuer = null;
 
-  const rueckmeldungKnoten = bau('p', 'stufe-rueckmeldung', klappe);
-  rueckmeldungKnoten.hidden = true;
-  // Die Rückmeldung erscheint während des Übens und nicht auf Anforderung. Wer
-  // dabei den Blick am Würfel hat, bekommt sie sonst gar nicht mit.
-  rueckmeldungKnoten.setAttribute('role', 'status');
-
   /** Der zuletzt gezeigte Stand, für die beiden Nachbarschaltflächen. */
   let letzter = null;
+  /** Wessen Texte zuletzt dastanden. */
+  let gezeigt = { stufe: null, fall: null };
 
   // Auch eine gesperrte Nachbarin wird gewählt, seit 4T-0207.
   function waehleNachbar(richtung) {
@@ -530,9 +577,23 @@ export function erzeugeStufenbereich(dokument, handlungen) {
     if (ziel) handlungen.waehle(ziel.kennung);
   }
 
-  /** Legt die vier Knöpfe der Übersicht an, sobald der Übergang zum ersten Mal steht. */
+  /**
+   * Legt die Knöpfe der Übersicht an, sobald der Übergang zum ersten Mal steht,
+   * und neu, sobald ein anderer Pfad gewählt ist.
+   *
+   * **Verglichen werden die Stufen und nicht ihre Zahl**, seit 4T-0244. Bis
+   * dahin genügte die Zahl, denn es gab einen Pfad; zwei Pfade mit gleich vielen
+   * Stufen fänden danach keinen Knopf zu ihren Kennungen, und das Zeichnen
+   * bräche ab. Gefunden in der Gegenprüfung von 3E-0075.
+   */
   function baueUebersicht(stand) {
-    if (uebersichtKnoepfe.size === stand.uebersicht.length) return;
+    const kennungen = stand.uebersicht.map((eintrag) => eintrag.kennung);
+    if (
+      kennungen.length === uebersichtKnoepfe.size &&
+      kennungen.every((kennung) => uebersichtKnoepfe.has(kennung))
+    ) {
+      return;
+    }
     uebersichtKnoten.textContent = '';
     uebersichtKnoepfe.clear();
     for (const eintrag of stand.uebersicht) {
@@ -608,17 +669,24 @@ export function erzeugeStufenbereich(dokument, handlungen) {
     // 4T-0196 eigens benannt und steht bei der Stufe, denn was der Anwender
     // dann tut, ist ihre Sache: bei den ersten beiden Schichten das Paar von
     // Hand einlegen, bei den anderen der Weg über den vollen Umfang.
-    ohneFall.textContent = text(
-      stand.verdeckt
-        ? 'uebergang.verdeckt'
-        : stand.nichtHinterlegt
-          ? `stufe.${stand.kennung}.ohneHinterlegtenFall`
-          : 'uebergang.ohneFall',
-    );
+    const grund = stand.verdeckt
+      ? 'uebergang.verdeckt'
+      : stand.nichtHinterlegt
+        ? `stufe.${stand.kennung}.ohneHinterlegtenFall`
+        : stand.kantenSchlecht
+          ? 'uebergang.kantenSchlecht'
+          : stand.ohneGrundlage
+            ? 'uebergang.ohneGrundlage'
+            : 'uebergang.ohneFall';
+    // Der Ausweg nur, wo es ihn gibt, 4T-0906: An einer gesperrten Stufe steht kein Übungsknopf.
+    const ausweg =
+      stand.uebung.moeglich && ['uebergang.ohneGrundlage', 'uebergang.ohneFall'].includes(grund);
+    ohneFall.textContent = text(grund) + (ausweg ? ` ${text('uebergang.uebungLegtAuf')}` : '');
     // **Die Bedingung ist gerechnet und kommt aus dem Stand**, seit 4T-0196.
     // Sie stand bis dahin hier und war damit nur als Text zu prüfen; die
     // Begründung steht bei `ohneFallSichtbar` in `stufenstand`.
     ohneFall.hidden = !stand.ohneFallSichtbar;
+    if (ohneFall.hidden) ohneFall.textContent = '';
     if (fall === null) {
       // **Der Name wird geleert und nicht bloß verborgen**, 4T-0139. Am
       // 2026-09-02 an der laufenden Seite mit Beleg gefunden: `hidden` nimmt
@@ -669,7 +737,7 @@ export function erzeugeStufenbereich(dokument, handlungen) {
    * Baut die Wahl der Fassung, 4T-0171.
    *
    * **Zwei Schaltflächen, und die geltende ist markiert.** Das ist die Form,
-   * die 4T-0147 für die beiden Wege der Zeitnahme gebaut hat, und sie leistet
+   * die 4T-0147 für die beiden Messarten der Zeitnahme gebaut hat, und sie leistet
    * hier zweierlei in einem Griff: Sie schaltet um, und sie zeigt zugleich, in
    * welcher Fassung die Stufe steht. Damit ist AK6 von S-0041 ohne einen
    * zweiten Satz eingelöst. **Verworfen ist die einzelne Schaltfläche** nach
@@ -766,17 +834,35 @@ export function erzeugeStufenbereich(dokument, handlungen) {
       deckungKnoten.textContent = '';
       deckungEintraege.clear();
       for (const fall of faelle) {
-        deckungEintraege.set(fall.kennung, bau('li', 'stufe-fall-eintrag', deckungKnoten));
+        const zeile = bau('li', 'stufe-fall-eintrag', deckungKnoten);
+        // Ein Druck legt genau diesen Fall auf, Vorgabe des Sponsors zu 4T-0928.
+        knopf('stufe-fall-knopf', zeile, () => handlungen.uebeFall(fall.kennung));
+        deckungEintraege.set(fall.kennung, zeile);
       }
       deckungFuer = kennungen;
     }
     for (const fall of faelle) {
       const element = deckungEintraege.get(fall.kennung);
-      element.textContent = text(fall.name);
+      const druck = element.firstElementChild;
+      druck.textContent = text(fall.name);
       element.dataset.gelungen = String(fall.gelungen);
-      const wortlaut = text(fall.gelungen ? 'uebergang.fallGelungen' : 'uebergang.fallFehlt');
-      element.setAttribute('aria-label', `${element.textContent} · ${wortlaut}`);
-      element.title = element.getAttribute('aria-label');
+      // Welcher gerade aufliegt. Verdeckt bleibt er es auch hier, denn dann ist `stand.fall` leer.
+      druck.setAttribute('aria-current', String(stand.fall?.kennung === fall.kennung));
+      // **Ein angerechneter Fall trägt seine Herkunft sichtbar im Eintrag**, seit
+      // 4T-0274, und nicht nur im Namen für die Vorlesehilfe: S-0053 AK6
+      // verlangt, dass der Anwender sie erkennt.
+      let wortlaut = text(fall.gelungen ? 'uebergang.fallGelungen' : 'uebergang.fallFehlt');
+      if (fall.angerechnetAus !== null && fall.angerechnetAus !== undefined) {
+        element.dataset.angerechnet = fall.angerechnetAus;
+        wortlaut = text('uebergang.fallAngerechnet', {
+          pfad: text(`bereich.${fall.angerechnetAus}`),
+        });
+        bau('span', 'stufe-fall-herkunft', druck).textContent = ` · ${wortlaut}`;
+      } else {
+        delete element.dataset.angerechnet;
+      }
+      druck.setAttribute('aria-label', `${text(fall.name)} · ${wortlaut}`);
+      druck.title = druck.getAttribute('aria-label');
     }
   }
 
@@ -815,12 +901,29 @@ export function erzeugeStufenbereich(dokument, handlungen) {
      * `laeuft` sagt, ob gerade eine Übung dieser Stufe offen ist,
      * `rueckmeldung` trägt Bezeichner und Werte der letzten Meldung oder ist
      * `null`. Beides ist flüchtig und steht deshalb nicht im gerechneten Stand.
+     * `verfahren` nennt den gewählten Weg, `wiederholbar` sagt, ob eine Übungslage dieser Stufe
+     * zum Wiederholen da ist.
      */
-    zeige({ stand, text, laeuft = false, rueckmeldung = null }) {
+    zeige({
+      stand,
+      text,
+      verfahren,
+      laeuft = false,
+      wiederholbar = false,
+      rueckmeldung = null,
+      ziel = null,
+    }) {
       letzter = stand;
+      const aktiv = dokument.activeElement;
+      const gibFokusWeiter = merkeFokus(knoten);
       baueUebersicht(stand);
       baueLehrtext(stand, text);
       baueFall(stand, text);
+      // Ein anderer Text beginnt oben, seit 4T-0849, wie im Lektionsbereich.
+      const fall = fallName.hidden ? '' : fallName.textContent;
+      if (stand.kennung !== gezeigt.stufe) lehrtextKnoten.scrollTop = 0;
+      if (stand.kennung !== gezeigt.stufe || fall !== gezeigt.fall) textKnoten.scrollTop = 0;
+      gezeigt = { stufe: stand.kennung, fall };
       baueFassung(stand, text);
       baueDeckung(stand, text);
 
@@ -834,7 +937,11 @@ export function erzeugeStufenbereich(dokument, handlungen) {
         gesamt: stand.zaehlung.gesamt,
       })}`;
       titel.textContent = text(`stufe.${stand.kennung}.titel`);
-
+      const gesperrt = stand.zustand === ZUSTAND.GESPERRT;
+      einleitung.textContent = text(
+        `uebergang.einleitung.${gesperrt ? stand.gesperrtDurch : 'offen'}`,
+        { verfahren: text(`bereich.${verfahren}`) },
+      );
       for (const eintrag of stand.uebersicht) {
         const element = uebersichtKnoepfe.get(eintrag.kennung);
         // Kein Punkt ist gesperrt, seit 4T-0207; den Zustand tragen
@@ -856,6 +963,14 @@ export function erzeugeStufenbereich(dokument, handlungen) {
 
       knopfUeben.hidden = !stand.uebung.moeglich;
       knopfUeben.textContent = text(laeuft ? 'uebergang.uebenNeu' : 'uebergang.ueben');
+      knopfGleiche.hidden = !stand.uebung.moeglich || !wiederholbar;
+      knopfGleiche.textContent = text('uebergang.uebenGleich');
+      const weiter = stand.zustand === ZUSTAND.ABGESCHLOSSEN && stand.naechste !== null && !laeuft;
+      knopfWeiter.hidden = !weiter;
+      if (weiter) {
+        knopfWeiter.textContent = text('uebergang.weiter', { nummer: stand.naechste.nummer });
+      }
+      knopfUeben.classList.toggle('ruhend', weiter);
       knopfUeberspringen.hidden = !stand.ueberspringbar;
       knopfUeberspringen.textContent = text('uebergang.ueberspringen');
       knopfEinsteigen.hidden = !stand.einsteigbar;
@@ -863,11 +978,23 @@ export function erzeugeStufenbereich(dokument, handlungen) {
 
       standKnoten.textContent = standsatz(stand, text);
 
+      zielKnoten.hidden = ziel === null;
+      zielKnoten.textContent = ziel === null ? '' : text(ziel.bezeichner, ziel.werte);
+
+      // Geleert und nicht bloß verborgen, 4T-0905 und Lehre 16.
       rueckmeldungKnoten.hidden = rueckmeldung === null;
-      if (rueckmeldung !== null) {
+      if (rueckmeldung === null) rueckmeldungKnoten.textContent = '';
+      else {
         rueckmeldungKnoten.textContent = text(rueckmeldung.bezeichner, rueckmeldung.werte ?? null);
         rueckmeldungKnoten.dataset.art = rueckmeldung.art ?? 'hinweis';
       }
+      // Wie im Lektionsbereich.
+      const schritt = [knopfEinsteigen, knopfUeberspringen].includes(aktiv);
+      gibFokusWeiter(
+        schritt && knopfUeben,
+        schritt && knopfNaechste,
+        uebersichtKnoepfe.get(stand.kennung),
+      );
     },
   };
 }

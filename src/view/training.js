@@ -93,6 +93,8 @@
 // wie eine Übungsform im Modell heißt und wie ein Baustein im Sprachbaum,
 // wissen `lessons/exercise.js` und `lessons/cases.js` und nicht dieser Bereich.
 
+import { merkeFokus } from './fokus.js';
+
 /**
  * Der erste Absatz eines Bausteins, also sein Erkennungsmerkmal.
  *
@@ -125,6 +127,9 @@ export function erkennungsmerkmal(inhalt) {
  * Versuchs.** Vor dem Versuch wäre er ein Teil der Lösung; danach ist er das,
  * was zur Zugfolge noch fehlt, denn die Aufgabenlage ist gestreut und verlangt
  * eine Ausrichtung, die in keiner Folge steht.
+ *
+ * **Nie allein**, seit 4T-0716: Er bezieht sich oft auf den ersten Absatz, und
+ * die Auskunft zeigt diesen darüber.
  */
 export function ausrichtungshinweis(inhalt) {
   return absatzVon(inhalt, 1);
@@ -389,13 +394,27 @@ export function erzeugeTrainingsbereich(dokument, handlungen) {
   // erscheinen: Die Merkmale gehören zur Erkennung, diese zur Ausführung, und
   // zwei Gegenstände in einem Knoten hießen, ihre Wortlaute auseinanderzuhalten
   // statt ihre Knoten.
+  //
+  // **Die Teile stehen in der Reihenfolge der Arbeit am Würfel**: erkennen,
+  // ausrichten, drehen, seit 4T-0738. Wer aufgegeben hat, liest von oben nach
+  // unten und macht nach; stünde die Zugfolge oben, drehte er sie vor dem
+  // Ausrichten.
+  //
+  // **Das Merkmal steht über der Ausrichtung**, seit 4T-0716. Der zweite
+  // Absatz eines Bildes beginnt oft mit «bis diese Seitenfläche vorn liegt»
+  // und meint die, die der erste nennt; allein gelesen fehlte das. Seit
+  // 4T-0713 nennt der erste Absatz das Merkmal mit seiner Haltung und löst
+  // jeden solchen Bezug auf. Für den Anwender ist er keine Wiederholung: Die
+  // Aufgabe kam beim Namen, erkannt hat er den Fall nicht.
   const auskunftKnoten = bau('div', 'training-auskunft', knoten);
-  const folgeMarke = bau('p', 'training-auskunft-marke', auskunftKnoten);
-  // Die Notationsschrift wie überall, wo Züge stehen. Sie trennt die Folge vom
-  // Fließtext darunter, und in ihr sind Apostroph und Zwei nicht zu verlesen.
-  const folgeKnoten = bau('p', 'training-folge notation', auskunftKnoten);
+  const erkennungMarke = bau('p', 'training-auskunft-marke', auskunftKnoten);
+  const erkennungKnoten = bau('p', 'training-erkennung', auskunftKnoten);
   const ausrichtungMarke = bau('p', 'training-auskunft-marke', auskunftKnoten);
   const ausrichtungKnoten = bau('p', 'training-ausrichtung', auskunftKnoten);
+  const folgeMarke = bau('p', 'training-auskunft-marke', auskunftKnoten);
+  // Die Notationsschrift wie überall, wo Züge stehen. Sie trennt die Folge vom
+  // Fließtext darüber, und in ihr sind Apostroph und Zwei nicht zu verlesen.
+  const folgeKnoten = bau('p', 'training-folge notation', auskunftKnoten);
 
   // Die Messwerte je Fall, 4T-0143. **Sie stehen unter der Übung und über dem
   // Hinweis.** Der Hinweis ist die Fußnote des ganzen Bereichs und bleibt
@@ -747,6 +766,8 @@ export function erzeugeTrainingsbereich(dokument, handlungen) {
       // wäre sie die Lösung eines anderen.
       folgeMarke.textContent = '';
       folgeKnoten.textContent = '';
+      erkennungMarke.textContent = '';
+      erkennungKnoten.textContent = '';
       ausrichtungMarke.textContent = '';
       ausrichtungKnoten.textContent = '';
     } else {
@@ -755,6 +776,8 @@ export function erzeugeTrainingsbereich(dokument, handlungen) {
       // Notation ist in beiden Sprachen dieselbe; ein Baustein dafür hätte in
       // der einen stehen können, was in der anderen fehlt.
       folgeKnoten.textContent = auskunft.folge;
+      erkennungMarke.textContent = text('training.erkennungMarke');
+      erkennungKnoten.textContent = erkennungsmerkmal(text(auskunft.bild));
       ausrichtungMarke.textContent = text('training.ausrichtungMarke');
       ausrichtungKnoten.textContent = ausrichtungshinweis(text(auskunft.bild));
     }
@@ -850,12 +873,21 @@ export function erzeugeTrainingsbereich(dokument, handlungen) {
      * der Grund steht im Kopf dieser Datei.
      */
     zeige({ stand, text, uebung = null }) {
+      const aktiv = dokument.activeElement;
+      const gibFokusWeiter = merkeFokus(knoten);
       stufeMarke.textContent = text('training.stufeMarke');
       formMarke.textContent = text('training.formMarke');
       baueStufen(stand, text);
       baueFormen(stand, text);
       baueMesswerte(stand, text);
       zeigeUebung(stand, text, uebung);
+      // Nach «Noch einmal versuchen» nicht auf «Andere Aufgabe»: Das nähme sie wieder.
+      // Und nach dem Zurücksetzen der Messwerte auf den Kopf der Klappe, seit 4T-0807:
+      // Eine Aufgabe ersetzte, was am Würfel gerade läuft. Sperrt das andere Fenster
+      // den Knopf unter dem Fokus, ist seit 4T-0810 die laufende Aufgabe geschützt,
+      // eine Übung des Lernpfads nicht, entschieden mit 4T-0811.
+      if (aktiv === knopfZuruecksetzen) gibFokusWeiter(messwerteMarke);
+      else gibFokusWeiter(!uebung?.laeuft && aktiv !== knopfWiederholen && knopfAufgabe);
 
       // Der Umfang nennt den Titel und nicht die Nummer: Er steht unter der
       // Wahl und beantwortet, was sie bewirkt hat, und dafür ist der Name die

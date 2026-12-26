@@ -82,7 +82,11 @@ export function zugInWorten(zug, text) {
   const { quarters } = moveDescription(zug);
   const richtung = text(`richtung.${RICHTUNGEN[Math.abs(quarters) - 1]}`);
   if (isFaceMove(zug)) {
-    return text('anstehend.klartext', {
+    // **Der Blickpunkt nur bei einer Vierteldrehung**, seit 4T-0533: Eine
+    // halbe hat keine Richtung, und «auf diese Seite gesehen» stünde dort leer.
+    // Die erweiterten Züge unten behalten «gesehen von …» auch halb, denn dort
+    // trägt es die Schicht: Ohne fielen M2, E2 und S2 auf einen Satz.
+    return text(Math.abs(quarters) === 2 ? 'anstehend.klartextHalb' : 'anstehend.klartext', {
       seite: text(`seite.${FACES[Math.floor(zug / 3)]}`),
       richtung,
     });

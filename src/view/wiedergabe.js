@@ -300,10 +300,12 @@ export function erzeugeWiedergabe({ darstellung, warte, pause = () => 0 }) {
      * erweiterten Zügen steht an der Stelle womöglich verdreht, und dieser
      * Zustand weiß davon nichts.
      *
-     * Der einzige Aufrufer ist das Beenden einer **Lösung**, die der
-     * Übungswürfel übernimmt, und eine Lösung des Lösers besteht aus
-     * Grunddrehungen. Die Prüfstrecke hält genau das fest, damit die Zusage
-     * nicht bei der nächsten Erweiterung stillschweigend fällt.
+     * Die Aufrufer sind das Beenden einer **Lösung**, die der Übungswürfel
+     * übernimmt, und seit 4T-0553 eine Vorführung, die eine Lösung verdrängt
+     * und auf deren Stand zeigt; beide lesen den Stand einer Lösung, und eine
+     * Lösung des Lösers besteht aus Grunddrehungen. Die Prüfstrecke hält
+     * genau das fest, damit die Zusage nicht bei der nächsten Erweiterung
+     * stillschweigend fällt.
      */
     zustand: () => zustandAn(stelle),
 

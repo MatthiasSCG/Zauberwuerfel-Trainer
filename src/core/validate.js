@@ -76,17 +76,14 @@ export function validateFacelets(facelets) {
     }
     counts[color]++;
   }
-  for (const face of FACES) {
-    if (counts[face] !== 9) {
-      const felder = [];
-      for (let i = 0; i < 54; i++) if (facelets[i] === face) felder.push(i);
-      return {
-        ok: false,
-        grund: 'farbverteilung',
-        felder,
-        daten: { farbe: face, anzahl: counts, soll: 9 },
-      };
-    }
+  if (FACES.some((face) => counts[face] !== 9)) {
+    // **Genannt werden die Felder jeder Farbe, die zu oft vorkommt**, seit 4T-0893. Unter
+    // ihnen ist mindestens eines falsch, unter denen einer zu seltenen muss keines sein. Bis dahin
+    // zählte die erste abweichende Farbe, und ein Blau auf der orangen Seite umrandete die
+    // acht richtigen. Eine zu häufige gibt es immer, denn die Summe ist fest.
+    const felder = [];
+    for (let i = 0; i < 54; i++) if (counts[facelets[i]] > 9) felder.push(i);
+    return { ok: false, grund: 'farbverteilung', felder, daten: { anzahl: counts, soll: 9 } };
   }
 
   // 2. Ergibt jedes Feldertripel und jedes Feldpaar einen Stein, den es gibt?
@@ -115,18 +112,26 @@ export function validateFacelets(facelets) {
 
   // 4. Summieren sich die Ecken-Drehungen auf ein Vielfaches von drei?
   const twist = cube.co.reduce((a, b) => a + b, 0);
+  // **Keine Hervorhebung**, seit 4T-0493. Bis dahin standen hier alle Ecken mit
+  // einer Drehung, und die falsch abgelesene war in einem Drittel der Fälle
+  // nicht darunter: Wird eine verdrehte Ecke verdreht abgelesen, kann sie
+  // gerade gerade aussehen. Jede der acht kann die Summe ausgleichen, also
+  // lässt sich die Ursache aus dem Netz nicht eingrenzen.
   if (twist % 3 !== 0) {
-    const felder = [];
-    for (let i = 0; i < 8; i++) if (cube.co[i] !== 0) felder.push(...CORNER_FACELETS[i]);
-    return { ok: false, grund: 'ecken-drehung', felder, daten: { summe: twist, rest: twist % 3 } };
+    return {
+      ok: false,
+      grund: 'ecken-drehung',
+      felder: [],
+      daten: { summe: twist, rest: twist % 3 },
+    };
   }
 
   // 5. Summieren sich die Kanten-Kippungen auf eine gerade Zahl?
   const flip = cube.eo.reduce((a, b) => a + b, 0);
+  // Ebenso bei den Kanten, seit 4T-0493: Die gekippt abgelesene war in knapp
+  // der Hälfte der Fälle nicht unter den hervorgehobenen.
   if (flip % 2 !== 0) {
-    const felder = [];
-    for (let i = 0; i < 12; i++) if (cube.eo[i] !== 0) felder.push(...EDGE_FACELETS[i]);
-    return { ok: false, grund: 'kanten-kippung', felder, daten: { summe: flip } };
+    return { ok: false, grund: 'kanten-kippung', felder: [], daten: { summe: flip } };
   }
 
   // 6. Stimmt die Vertauschungs-Parität von Ecken und Kanten überein?

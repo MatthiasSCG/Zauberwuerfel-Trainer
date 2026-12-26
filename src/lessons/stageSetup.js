@@ -50,6 +50,36 @@ import { parseMovesOrThrow } from '../core/notation.js';
 import { EDITIONS, PAIR_CORNER, PAIR_EDGE, VIEWS, casesForView } from './cases.js';
 import { STAGES, casesOf, hasCases, stageFor } from './stages.js';
 import { gleicheParitaetAus, randomInt, setzeOrientierung, verteile } from './scatter.js';
+import { createLastSixEdgesSetup } from './rouxSetup.js';
+import { createSecondBlockSetup } from './rouxBlockSetup.js';
+import { createZzBlocksSetup } from './zzBlockSetup.js';
+
+/**
+ * Die Denkweisen mit eigener Übungslage, seit 4T-0259.
+ *
+ * Eine Stufe ohne Fallmenge übt sonst am verwürfelten Würfel. **Die letzten
+ * sechs Kanten von Roux können das nicht**: Ein verwürfelter Würfel hat keine
+ * stehenden Blöcke, und die Stufe beginnt, wo die erste aufhört. Ihre Lage
+ * trägt dazu eine Haltung, denn die mittlere Scheibe steht oft versetzt.
+ */
+const EIGENE_LAGEN = new Map([
+  ['rouxLastSixEdges', createLastSixEdgesSetup],
+  // Seit 4T-0262: der linke Block steht, alles andere aus R, r, M und U.
+  ['rouxSecondBlock', createSecondBlockSetup],
+  // Seit 4T-0286: gute Kanten und Linie stehen, alles andere aus R, L und U.
+  ['zzBlocks', createZzBlocksSetup],
+]);
+
+/**
+ * Die eigene Übungslage einer Denkweise als `{ state, orientation }`, oder
+ * `null`, wenn die Stufe keine eigene hat.
+ */
+export function createOwnSetup(key, { random = Math.random } = {}) {
+  const erzeuge = EIGENE_LAGEN.get(key);
+  if (erzeuge === undefined) return null;
+  const { cube, orientation } = erzeuge({ random });
+  return { state: cube, orientation };
+}
 
 // Stellen, wie in `setup.js` aus den Namen gelesen und nicht als Zahl
 // geschrieben. Eine geänderte Reihenfolge in `cube.js` fällt damit hier auf,
@@ -60,6 +90,8 @@ const UPPER_CORNERS = CORNERS.map((name, index) => ({ name, index }))
 const UPPER_EDGES = EDGES.map((name, index) => ({ name, index }))
   .filter(({ name }) => name.includes('U'))
   .map(({ index }) => index);
+// Die sechs Kanten, die bei Roux nach den Blöcken frei liegen, seit 4T-0239.
+const ROUX_FREIE_KANTEN = [...UPPER_EDGES, ...['DF', 'DB'].map((name) => EDGES.indexOf(name))];
 
 /**
  * Was jeder Blick ansieht und was er freilässt.
@@ -146,7 +178,56 @@ const FREEDOM = new Map([
       return { frei: { corners: ecken, edges: kanten }, drehungFrei: ecken, kippungFrei: kanten };
     },
   ],
+  // **Die Ecken bei Roux, seit 4T-0239.** Bei Roux stehen an dieser Stelle
+  // allein die beiden Blöcke; die vier Kanten oben und die Kanten unten vorn und
+  // unten hinten liegen beliebig, auch gekippt. Frei sind deshalb ihre Belegung
+  // **und** ihre Kippung, und das unterscheidet diese Einträge von denen der
+  // Blicke von CFOP mit derselben Ablesung. Ohne sie sähe der Anwender die Ecken
+  // nur in Lagen, in denen die Kanten der mittleren Scheibe bereits stehen, und
+  // träfe am eigenen Würfel auf eine Umgebung, die er nie geübt hat; das ist der
+  // Befund, der 4T-0119 getragen hat.
+  //
+  // **Eine Grenze bleibt, und sie liegt am Modell**, gefunden in der
+  // Gegenprüfung von 3E-0073: Das Modell führt keine Mittelsteine, und eine
+  // Übungslage trägt keine Haltung. Die Mitten stehen deshalb in jeder Lage
+  // ausgerichtet, und die versetzte mittlere Scheibe, bei der die Mitte oben
+  // eine andere Farbe zeigt, kommt hier nicht vor. Sie gehört mit der Haltung
+  // des Würfels zum Lernpfad von Roux, 2A-0026.
+  //
+  // **Bis 4T-0239 fehlten beide, und das fiel still aus**, wie bis 4T-0175
+  // beim vollen Umfang: `fallFuer` lieferte `null`. Seitdem prüft die
+  // Prüfstrecke, dass jeder Blick mit Fällen hier steht.
+  [
+    VIEWS.ROUX_CORNER_ORIENTATION,
+    {
+      frei: { corners: UPPER_CORNERS, edges: ROUX_FREIE_KANTEN },
+      drehungFrei: [],
+      kippungFrei: ROUX_FREIE_KANTEN,
+    },
+  ],
+  [
+    VIEWS.ROUX_CORNER_PERMUTATION,
+    {
+      frei: { corners: [], edges: ROUX_FREIE_KANTEN },
+      drehungFrei: [],
+      kippungFrei: ROUX_FREIE_KANTEN,
+    },
+  ],
+  // **Die Ecken in einem Blick, seit 4T-0319**, mit dem Eintrag des Setzens:
+  // Belegung und Drehung der Ecken sind hier beide der Fall und nicht frei; frei
+  // sind die sechs Kanten, wie bei den beiden Blicken darüber.
+  [
+    VIEWS.ROUX_CORNERS,
+    {
+      frei: { corners: [], edges: ROUX_FREIE_KANTEN },
+      drehungFrei: [],
+      kippungFrei: ROUX_FREIE_KANTEN,
+    },
+  ],
 ]);
+
+/** Die Blicke, zu denen dieses Modul Übungslagen bauen kann. Für die Prüfung. */
+export const VIEWS_WITH_SETUP = Object.freeze([...FREEDOM.keys()]);
 
 /**
  * Die Freiheit eines Blicks an dieser Lage.
@@ -291,12 +372,15 @@ export function createCaseSetup(
  * die Drehungen bleiben dabei an ihren Plätzen; gefährlich wäre das nur für
  * einen Blick, der eine Drehung ansieht **und** dieselbe Drehung freigibt. Den
  * gibt es nicht: Der erste Blick sieht die Kippung der Kanten an und gibt die
- * Drehung der Ecken frei, alle übrigen geben keine Drehung frei.
+ * Drehung der Ecken frei, der Blick auf das Paar gibt beides an anderen Steinen
+ * frei als denen, die er ansieht, und die beiden Blicke von Roux geben allein
+ * die Kippung der Kanten frei, die sie nicht ansehen.
  *
  * **Die Kippung der Kanten kommt seit 4T-0191 dazu**, mit dem Modulus zwei und
  * demselben Handgriff, den `setup.js` für den Lernpfad längst benutzt. Sie ist
- * allein beim Blick auf das Paar frei; für die fünf Blicke der letzten Schicht
- * ist die Liste leer, und dann sagt der Handgriff nur noch, dass die Summe der
+ * beim Blick auf das Paar frei und seit 4T-0239 bei den beiden Blicken von
+ * Roux, die keine Kante ansehen; für die fünf Blicke der letzten Schicht von
+ * CFOP ist die Liste leer, und dann sagt der Handgriff nur noch, dass die Summe der
  * Kippungen schon gerade ist. Das ist an einer aus Zügen entstandenen Lage
  * immer der Fall, und wäre sie es nicht, zeigte der Wurf genau dorthin.
  */

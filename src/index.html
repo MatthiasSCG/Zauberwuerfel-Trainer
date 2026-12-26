@@ -27,6 +27,20 @@
         <h1 class="marke-titel" data-text="kopf.titel">Zauberwuerfel-Trainer</h1>
         <hr class="marke-linie" />
         <p class="marke-unterzeile" data-text="kopf.unterzeile">Lernpfad und Löser</p>
+        <!-- Zwei Wege am schmalen Fenster, 4T-0846: Dort liegt der Lernpfad mehrere
+             Bildschirme unter dem Anfang, und nichts auf dem ersten sagte es. -->
+        <div class="datei-reihe kopf-wege">
+          <button type="button" class="ruhend" id="weg-lernpfad" data-text="kopf.zumLernpfad">
+            Zum Lernpfad
+          </button>
+          <button type="button" class="ruhend" id="weg-loeser" data-text="kopf.zumLoeser">
+            Zum Löser
+          </button>
+        </div>
+        <!-- Wird nichts gespeichert, steht es hier oben, seit 4T-0792. Bis dahin
+             stand es bei «Sichern» am Seitenende, gemessen vier Bildschirme
+             unter dem Anfang und am Telefon sechs. -->
+        <p class="hinweis" id="speicher-hinweis" role="status" hidden></p>
       </header>
 
       <main class="raster">
@@ -45,188 +59,38 @@
           <button type="button" class="ruhend" id="ansicht-zurueck" data-text="ansicht.zurueck">
             Ansicht zurücksetzen
           </button>
-          <p class="erklaerung" data-text="ansicht.hinweis">
-            Ziehen dreht den Blick. Die Notation bleibt davon unberührt.
-          </p>
-
-          <!-- Legende der Zeichen am Würfel, 4T-0041. Sie steht hier und nicht
-               beim Lösungsweg, wo ihr Text bis dahin stand: Saum und Laufkante
-               gehören zum Würfel und erscheinen auch beim Vorführen einer
-               Zugfolge in der Lektion, also lange bevor es eine Lösung gibt.
-
-               **Sie kostet keine Seitenhöhe.** Der Inhalt der Bühne endet bei
-               798 px, ihr Kasten reicht bis 1074 px beim Lernen und bis 1370 px
-               beim Lösen, weil das Raster ihn auf die Höhe der Begleitung
-               zieht. Am 2026-08-18 in beiden Tätigkeiten, vier Schriftgrößen
-               und beiden Ansichten gemessen; der Leerraum trägt das Band in
-               jedem Fall.
-
-               **Die Muster sind keine Zeichnungen, sondern dieselben Felder wie
-               am Würfel.** Ein Halter gibt die Größe, die `stein-flaeche` darin
-               ist absolut gesetzt wie im Würfelkörper, und `data-saum` und
-               `data-lauf` sind die Attribute, die auch die Hervorhebung eines
-               anstehenden Zuges setzt. Wer den Saum ändert, ändert das Muster
-               mit; eine nachgezeichnete Legende bliebe beim nächsten Eingriff
-               stehen.
-
-               Die Farbe steht hier als Auszeichnung und nicht im Programm. Das
-               ist der Unterschied zum Würfel: Dort wandert sie mit jedem Zug,
-               hier steht sie fest, und drei feste Werte sind keine zweite
-               Wahrheit über den Zustand. Gesetzt wird `background-color` und
-               nicht die Kurzform `background`: Diese löschte das Hintergrundbild
-               mit und damit die Würfelaugen, die `data-farbe` daneben gerade
-               herbeiholen soll. Das Programm hält es in `zeigeFacelets` genauso.
-
-               **Die beiden Muster zeigen zwei verschiedene Teile der Schicht,
-               und das ist keine Nachlässigkeit.** Am Würfel trägt der Saum alle
-               21 Flächen, die Laufmarke aber nur die zwölf des Rings. Das erste
-               Muster ist deshalb ein Ausschnitt der Deckfläche und trägt allein
-               den Saum, das zweite ein Ausschnitt des Rings und trägt beides.
-
-               **Weder Liste noch Beschreibungsliste.** Ein `dl` wäre die
-               naheliegende Form für eine Legende, hätte hier aber leere
-               Begriffe: Das Muster ist mit `aria-hidden` aus der Vorlesehilfe
-               genommen, weil es rein grafisch ist. Ein `ul` bräuchte
-               `display: contents` an jedem Eintrag, damit die Texte fluchten,
-               und stellte damit eine Frage nach der Semantik, die sich hier
-               vermeiden lässt. Geblieben sind Muster und Absatz im Wechsel als
-               unmittelbare Rasterelemente. Vorgelesen wird eine Folge von
-               Sätzen, und jeder benennt sein Zeichen selbst. -->
-          <h3 class="marke-bereich" data-text="zeichen.wuerfel">Zeichen am Würfel</h3>
-          <div class="zeichenband">
-            <span class="zeichen-muster" aria-hidden="true">
-              <span class="zeichen-feld">
-                <span
-                  class="stein-flaeche"
-                  style="background-color: var(--seite-f)"
-                  data-farbe="F"
-                  data-saum
-                ></span>
-              </span>
-              <span class="zeichen-feld">
-                <span
-                  class="stein-flaeche"
-                  style="background-color: var(--seite-r)"
-                  data-farbe="R"
-                  data-saum
-                ></span>
-              </span>
-              <span class="zeichen-feld">
-                <span
-                  class="stein-flaeche"
-                  style="background-color: var(--seite-b)"
-                  data-farbe="B"
-                  data-saum
-                ></span>
-              </span>
-            </span>
-            <p class="erklaerung" data-text="zeichen.saum">
-              Ein Saum um die Felder zeigt, welche Schicht sich dreht.
-            </p>
-            <span class="zeichen-muster" aria-hidden="true">
-              <span class="zeichen-feld">
-                <span
-                  class="stein-flaeche"
-                  style="background-color: var(--seite-f)"
-                  data-farbe="F"
-                  data-saum
-                  data-lauf="rechts"
-                ></span>
-              </span>
-              <span class="zeichen-feld">
-                <span
-                  class="stein-flaeche"
-                  style="background-color: var(--seite-r)"
-                  data-farbe="R"
-                  data-saum
-                  data-lauf="rechts"
-                ></span>
-              </span>
-              <span class="zeichen-feld">
-                <span
-                  class="stein-flaeche"
-                  style="background-color: var(--seite-b)"
-                  data-farbe="B"
-                  data-saum
-                  data-lauf="rechts"
-                ></span>
-              </span>
-            </span>
-            <p class="erklaerung" data-text="zeichen.lauf">
-              Eine hellere Marke an einer Kante zeigt, in welche Richtung.
-            </p>
-            <!-- Das Seitenkreuz aus 4T-0065. Die Werte sind die der
-                 Ausgangsansicht, also genau das, was der Anwender beim Start
-                 in der Ecke der Bühne sieht. Sie stehen hier fest im Dokument,
-                 weil ein Muster keinen Blick hat, den es abbilden könnte;
-                 gerechnet werden sie von `blickrichtungen` für den Würfel
-                 selbst. -->
-            <span class="zeichen-muster zeichen-kreuz" aria-hidden="true">
-              <span class="seitenkreuz seitenkreuz-vorn">
-                <span class="seitenkreuz-strahl" style="--laenge: 27.9%; --winkel: -90deg"></span>
-                <span
-                  class="seitenkreuz-marke notation"
-                  style="--richtung-x: 0%; --richtung-y: -37.2%"
-                  >U</span
-                >
-                <span class="seitenkreuz-strahl" style="--laenge: 25.2%; --winkel: 15.2deg"></span>
-                <span
-                  class="seitenkreuz-marke notation"
-                  style="--richtung-x: 32.4%; --richtung-y: 8.8%"
-                  >R</span
-                >
-                <span class="seitenkreuz-strahl" style="--laenge: 19.9%; --winkel: 153.1deg"></span>
-                <span
-                  class="seitenkreuz-marke notation"
-                  style="--richtung-x: -23.6%; --richtung-y: 12%"
-                  >F</span
-                >
-              </span>
-              <!-- Das zweite Kreuz trägt die Gegenrichtungen des ersten, denn
-                   ein Gegenpaar liegt punktsymmetrisch. -->
-              <span class="seitenkreuz seitenkreuz-hinten">
-                <span class="seitenkreuz-strahl" style="--laenge: 27.9%; --winkel: 90deg"></span>
-                <span
-                  class="seitenkreuz-marke notation"
-                  style="--richtung-x: 0%; --richtung-y: 37.2%"
-                  >D</span
-                >
-                <span class="seitenkreuz-strahl" style="--laenge: 25.2%; --winkel: 195.2deg"></span>
-                <span
-                  class="seitenkreuz-marke notation"
-                  style="--richtung-x: -32.4%; --richtung-y: -8.8%"
-                  >L</span
-                >
-                <span class="seitenkreuz-strahl" style="--laenge: 19.9%; --winkel: -26.9deg"></span>
-                <span
-                  class="seitenkreuz-marke notation"
-                  style="--richtung-x: 23.6%; --richtung-y: -12%"
-                  >B</span
-                >
-              </span>
-            </span>
-            <p class="erklaerung" data-text="zeichen.kreuz">
-              Zwei Kreuze in den Ecken benennen die Seiten: links die, die du siehst, rechts die
-              verdeckten.
-            </p>
-          </div>
-          <p class="erklaerung" data-text="zeichen.halb">
-            Bei einer halben Umdrehung steht die Marke auf beiden Seiten, denn dann ist die Richtung
-            gleichgültig.
+          <p class="erklaerung" id="ansicht-hinweis">
+            <span data-text="ansicht.hinweis"
+              >Ziehen dreht nur den Blick. Jede Taste dreht dieselbe Seite wie zuvor.</span
+            >
+            <span class="nur-tastatur" data-text="ansicht.hinweisTastatur"
+              >Mit der Tastatur: Umschalt und eine Pfeiltaste.</span
+            >
+            <!-- Während der Übung in Lektion 1 an der Stelle des Hinweises, 4T-0861: Die Folge
+                 stand am Telefon vier Bildschirme unter den Tasten, auf denen sie zu tippen
+                 ist. **An seiner Stelle und nicht darunter**, sonst rückten die Tasten mit
+                 dem letzten Zug unter dem Finger weg. -->
+            <span id="uebungsfolge" hidden></span>
           </p>
 
           <!-- Das Tastenfeld wird von src/input/tastenfeld.js eingesetzt. -->
           <div id="tastenfeld-halter"></div>
-          <p class="erklaerung" data-text="bewegung.hinweis">
-            Die Buchstaben der Notation drehen die Schichten. Umschalt kehrt die Richtung um, Alt
-            dreht um eine halbe Umdrehung.
+          <p class="erklaerung nur-tastatur" id="tasten-hinweis" data-text="bewegung.hinweis">
+            Auf der Tastatur drehen U, D, R, L, F, B und M die Schichten. Umschalt kehrt die
+            Richtung um, Alt macht daraus eine halbe Drehung.
           </p>
-          <div class="datei-reihe">
-            <button type="button" class="ruhend" id="verlauf-zurueck" data-text="verlauf.zurueck">
-              Zurück
+          <!-- Sichtbar genau dann, wenn der Würfel nach M anders steht als zu
+               Beginn, 4T-0258. Welcher Satz dasteht, hängt an der laufenden
+               Übung, `zeigeHaltungshinweis`, 4T-0867. -->
+          <p class="erklaerung" id="haltung-hinweis" role="status" hidden></p>
+          <div class="datei-reihe" id="verlauf-reihe">
+            <button type="button" class="ruhend" id="verlauf-zurueck">
+              <span data-text="verlauf.zurueck">Zurück</span>
+              <span class="nur-tastatur" data-text="verlauf.zurueckTaste">· Strg+Z</span>
             </button>
-            <button type="button" class="ruhend" id="verlauf-wieder" data-text="verlauf.wieder">
-              Vor
+            <button type="button" class="ruhend" id="verlauf-wieder">
+              <span data-text="verlauf.wieder">Vor</span>
+              <span class="nur-tastatur" data-text="verlauf.wiederTaste">· Strg+Y</span>
             </button>
             <button type="button" class="ruhend" id="verlauf-geloest" data-text="verlauf.geloest">
               Gelöster Würfel
@@ -301,13 +165,35 @@
           <div id="eingabe-flaeche" hidden>
             <h2 class="marke-bereich" data-text="eingabe.marke">Zustand eingeben</h2>
             <p class="erklaerung" data-text="eingabe.grund">
-              Für einen Würfel, den das Programm nicht selbst verwürfelt hat: Übertragen Sie seinen
-              Zustand Feldchen für Feldchen auf das Netz.
+              So löst das Programm deinen eigenen Würfel: Übertrage seine Farben Feld für Feld auf
+              das Netz.
             </p>
             <div class="eingabe-farben" id="eingabe-farben" role="group"></div>
-            <p class="erklaerung" data-text="eingabe.hinweis">
-              Farbe wählen, dann auf die Feldchen tippen. Mit der Tastatur: Pfeiltasten bewegen, die
-              Ziffern 1 bis 6 wählen die Farbe, die Leertaste setzt sie.
+            <!-- Der Befund der Lösbarkeitsprüfung in Worten, 4T-0069. **Er steht
+                 bei den Farben und damit nahe am Netz**, seit 4T-0877 an jeder
+                 Breite: Er nennt Felder und Farben, und unter der Schaltfläche,
+                 die ihn auslöst, lag er am Laptop unter dem Bildrand.
+
+                 **`role="alert"` und nicht `status`**, anders als bei der
+                 Rückmeldung des Lernpfads: Eine abgewiesene Übernahme hält den
+                 Anwender auf, und er soll davon erfahren, während sein Blick
+                 noch am Netz liegt.
+
+                 Er trägt keinen `data-text`, weil sein Wortlaut vom Befund
+                 abhängt und nicht feststeht. Beim Sprachwechsel wird er
+                 zurückgenommen, denn er gilt für eine Prüfung von vorhin. -->
+            <p class="eingabe-befund" id="eingabe-befund" role="alert" hidden></p>
+            <p class="erklaerung">
+              <span data-text="eingabe.hinweis"
+                >Das Netz ist dein Würfel, aufgeklappt wie ein Karton. Halte ihn mit Gelb oben und
+                Orange rechts. Die vier Seitenflächen ringsum liest du mit Gelb oben ab. Für die
+                Oberseite kippst du ihn aus dieser Haltung zu dir hin, für die Unterseite von dir
+                weg; Orange bleibt dabei rechts. Farbe wählen, dann auf die Felder tippen.</span
+              >
+              <span class="nur-tastatur" data-text="eingabe.hinweisTastatur"
+                >Mit der Tastatur: Pfeiltasten bewegen, die Ziffern 1 bis 6 wählen die Farbe, die
+                Leertaste setzt sie.</span
+              >
             </p>
             <!-- Die drei Wege zurück, 4T-0068. Sie sind verschieden gefährlich
                  und deshalb verschieden gesichert: Eine einzelne Setzung
@@ -322,8 +208,9 @@
               <button type="button" id="eingabe-uebernehmen" data-text="eingabe.uebernehmen">
                 Übernehmen
               </button>
-              <button type="button" class="ruhend" id="eingabe-zurueck" data-text="eingabe.zurueck">
-                Zurücknehmen · Strg+Z
+              <button type="button" class="ruhend" id="eingabe-zurueck">
+                <span data-text="eingabe.zurueck">Zurücknehmen</span>
+                <span class="nur-tastatur" data-text="eingabe.zurueckTaste">· Strg+Z</span>
               </button>
               <button type="button" class="ruhend" id="eingabe-leeren" data-text="eingabe.leeren">
                 Alles leeren
@@ -340,19 +227,6 @@
                 Eingabe abbrechen
               </button>
             </div>
-            <!-- Der Befund der Lösbarkeitsprüfung in Worten, 4T-0069. Er steht
-                 unter der Reihe und damit unmittelbar unter der Schaltfläche,
-                 die ihn auslöst.
-
-                 **`role="alert"` und nicht `status`**, anders als bei der
-                 Rückmeldung des Lernpfads: Eine abgewiesene Übernahme hält den
-                 Anwender auf, und er soll davon erfahren, während sein Blick
-                 noch am Netz liegt.
-
-                 Er trägt keinen `data-text`, weil sein Wortlaut vom Befund
-                 abhängt und nicht feststeht. Beim Sprachwechsel wird er
-                 zurückgenommen, denn er gilt für eine Prüfung von vorhin. -->
-            <p class="eingabe-befund" id="eingabe-befund" role="alert" hidden></p>
           </div>
 
           <h2 class="marke-bereich" data-text="wiedergabe.marke">Lösung</h2>
@@ -384,14 +258,179 @@
             >
               Abbrechen
             </button>
-            <button
-              type="button"
-              class="ruhend"
-              id="wiedergabe-beenden"
-              data-text="wiedergabe.beenden"
-            >
-              Wiedergabe beenden
-            </button>
+          </div>
+
+          <!-- Legende der Zeichen am Würfel, 4T-0041. Sie steht hier und nicht
+               beim Lösungsweg, wo ihr Text bis dahin stand: Saum und Laufkante
+               gehören zum Würfel und erscheinen auch beim Vorführen einer
+               Zugfolge in der Lektion, also lange bevor es eine Lösung gibt.
+
+               **Am Ende der Bühne und nicht unter dem Würfel**, seit 4T-0845: Dort
+               schob sie Verwürfeln und Lösen am Laptop unter den Rand, um gemessene
+               250 px. Sie bleibt offen, denn ein Aufklapper wird nur von dem
+               geöffnet, der weiß, dass er etwas vermisst.
+
+               **Sie kostet keine Seitenhöhe.** Der Inhalt der Bühne endet bei
+               798 px, ihr Kasten reicht bis 1074 px beim Lernen und bis 1370 px
+               beim Lösen, weil das Raster ihn auf die Höhe der Begleitung
+               zieht. Am 2026-08-18 in beiden Tätigkeiten, vier Schriftgrößen
+               und beiden Ansichten gemessen; der Leerraum trägt das Band in
+               jedem Fall.
+
+               **Die Muster sind keine Zeichnungen, sondern dieselben Felder wie
+               am Würfel.** Ein Halter gibt die Größe, die `stein-flaeche` darin
+               ist absolut gesetzt wie im Würfelkörper, und `data-saum` und
+               `data-lauf` sind die Attribute, die auch die Hervorhebung eines
+               anstehenden Zuges setzt. Wer den Saum ändert, ändert das Muster
+               mit; eine nachgezeichnete Legende bliebe beim nächsten Eingriff
+               stehen.
+
+               Die Farbe steht hier als Auszeichnung und nicht im Programm. Das
+               ist der Unterschied zum Würfel: Dort wandert sie mit jedem Zug,
+               hier steht sie fest, und drei feste Werte sind keine zweite
+               Wahrheit über den Zustand. Gesetzt wird `background-color` und
+               nicht die Kurzform `background`: Diese löschte das Hintergrundbild
+               mit und damit die Würfelaugen, die `data-farbe` daneben gerade
+               herbeiholen soll. Das Programm hält es in `zeigeFacelets` genauso.
+
+               **Die beiden Muster zeigen zwei verschiedene Teile der Schicht,
+               und das ist keine Nachlässigkeit.** Am Würfel trägt der Saum alle
+               21 Flächen, die Laufmarke aber nur die zwölf des Rings. Das erste
+               Muster ist deshalb ein Ausschnitt der Deckfläche und trägt allein
+               den Saum, das zweite ein Ausschnitt des Rings und trägt beides.
+
+               **Weder Liste noch Beschreibungsliste.** Ein `dl` wäre die
+               naheliegende Form für eine Legende, hätte hier aber leere
+               Begriffe: Das Muster ist mit `aria-hidden` aus der Vorlesehilfe
+               genommen, weil es rein grafisch ist. Ein `ul` bräuchte
+               `display: contents` an jedem Eintrag, damit die Texte fluchten,
+               und stellte damit eine Frage nach der Semantik, die sich hier
+               vermeiden lässt. Geblieben sind Muster und Absatz im Wechsel als
+               unmittelbare Rasterelemente. Vorgelesen wird eine Folge von
+               Sätzen, und jeder benennt sein Zeichen selbst. -->
+          <h2 class="marke-bereich" data-text="zeichen.wuerfel">Zeichen am Würfel</h2>
+          <div class="zeichenband">
+            <span class="zeichen-muster" aria-hidden="true">
+              <span class="zeichen-feld">
+                <span
+                  class="stein-flaeche"
+                  style="background-color: var(--seite-f)"
+                  data-farbe="F"
+                  data-saum
+                ></span>
+              </span>
+              <span class="zeichen-feld">
+                <span
+                  class="stein-flaeche"
+                  style="background-color: var(--seite-r)"
+                  data-farbe="R"
+                  data-saum
+                ></span>
+              </span>
+              <span class="zeichen-feld">
+                <span
+                  class="stein-flaeche"
+                  style="background-color: var(--seite-b)"
+                  data-farbe="B"
+                  data-saum
+                ></span>
+              </span>
+            </span>
+            <p class="erklaerung" data-text="zeichen.saum">
+              Ein Saum um die Felder zeigt, welche Schicht sich dreht.
+            </p>
+            <span class="zeichen-muster" aria-hidden="true">
+              <span class="zeichen-feld">
+                <span
+                  class="stein-flaeche"
+                  style="background-color: var(--seite-f)"
+                  data-farbe="F"
+                  data-saum
+                  data-lauf="rechts"
+                ></span>
+              </span>
+              <span class="zeichen-feld">
+                <span
+                  class="stein-flaeche"
+                  style="background-color: var(--seite-r)"
+                  data-farbe="R"
+                  data-saum
+                  data-lauf="rechts"
+                ></span>
+              </span>
+              <span class="zeichen-feld">
+                <span
+                  class="stein-flaeche"
+                  style="background-color: var(--seite-b)"
+                  data-farbe="B"
+                  data-saum
+                  data-lauf="rechts"
+                ></span>
+              </span>
+            </span>
+            <p class="erklaerung">
+              <span data-text="zeichen.lauf"
+                >Eine hellere Marke an einer Kante zeigt, in welche Richtung.</span
+              >
+              <span data-text="zeichen.halb"
+                >Bei einer halben Drehung steht die Marke auf beiden Seiten, denn dann ist die
+                Richtung gleichgültig.</span
+              >
+            </p>
+            <!-- Das Seitenkreuz aus 4T-0065. Die Werte sind die der
+                 Ausgangsansicht, also genau das, was der Anwender beim Start
+                 in der Ecke der Bühne sieht. Sie stehen hier fest im Dokument,
+                 weil ein Muster keinen Blick hat, den es abbilden könnte;
+                 gerechnet werden sie von `blickrichtungen` für den Würfel
+                 selbst. -->
+            <span class="zeichen-muster zeichen-kreuz" aria-hidden="true">
+              <span class="seitenkreuz seitenkreuz-vorn">
+                <span class="seitenkreuz-strahl" style="--laenge: 27.9%; --winkel: -90deg"></span>
+                <span
+                  class="seitenkreuz-marke notation"
+                  style="--richtung-x: 0%; --richtung-y: -37.2%"
+                  >U</span
+                >
+                <span class="seitenkreuz-strahl" style="--laenge: 25.2%; --winkel: 15.2deg"></span>
+                <span
+                  class="seitenkreuz-marke notation"
+                  style="--richtung-x: 32.4%; --richtung-y: 8.8%"
+                  >R</span
+                >
+                <span class="seitenkreuz-strahl" style="--laenge: 19.9%; --winkel: 153.1deg"></span>
+                <span
+                  class="seitenkreuz-marke notation"
+                  style="--richtung-x: -23.6%; --richtung-y: 12%"
+                  >F</span
+                >
+              </span>
+              <!-- Das zweite Kreuz trägt die Gegenrichtungen des ersten, denn
+                   ein Gegenpaar liegt punktsymmetrisch. -->
+              <span class="seitenkreuz seitenkreuz-hinten">
+                <span class="seitenkreuz-strahl" style="--laenge: 27.9%; --winkel: 90deg"></span>
+                <span
+                  class="seitenkreuz-marke notation"
+                  style="--richtung-x: 0%; --richtung-y: 37.2%"
+                  >D</span
+                >
+                <span class="seitenkreuz-strahl" style="--laenge: 25.2%; --winkel: 195.2deg"></span>
+                <span
+                  class="seitenkreuz-marke notation"
+                  style="--richtung-x: -32.4%; --richtung-y: -8.8%"
+                  >L</span
+                >
+                <span class="seitenkreuz-strahl" style="--laenge: 19.9%; --winkel: -26.9deg"></span>
+                <span
+                  class="seitenkreuz-marke notation"
+                  style="--richtung-x: 23.6%; --richtung-y: -12%"
+                  >B</span
+                >
+              </span>
+            </span>
+            <p class="erklaerung" data-text="zeichen.kreuz">
+              Zwei Kreuze in den Ecken benennen die Seiten: links die, die du siehst, rechts die
+              verdeckten.
+            </p>
           </div>
         </section>
 
@@ -445,11 +484,11 @@
                 id="wg-zug-zurueck"
                 data-text="wiedergabe.zugZurueck"
               >
-                Zug zurück
+                Handgriff zurück
               </button>
               <button type="button" id="wg-abspielen">Abspielen</button>
               <button type="button" class="ruhend" id="wg-zug-vor" data-text="wiedergabe.zugVor">
-                Zug vor
+                Handgriff vor
               </button>
               <button
                 type="button"
@@ -464,20 +503,50 @@
               </button>
             </div>
             <p class="wiedergabe-stand notation" id="wiedergabe-stand" hidden></p>
-            <p class="erklaerung" data-text="wiedergabe.hinweis">
-              Leertaste spielt ab und hält an, die Pfeiltasten gehen einen Zug, Bild auf und Bild ab
-              springen auf die Schrittgrenzen, Pos 1 und Ende an die Enden.
+            <p class="erklaerung anstehend-zuletzt nur-tastatur" data-text="wiedergabe.hinweis">
+              Leertaste spielt ab und hält an, die Pfeiltasten gehen einen Handgriff, Bild auf und
+              Bild ab springen auf die Schrittgrenzen, Pos 1 und Ende an die Enden.
             </p>
-            <p class="erklaerung" data-text="wiedergabe.grund">
-              Der Übungswürfel ist während der Wiedergabe gesperrt.
+            <p class="erklaerung anstehend-zuletzt" data-text="wiedergabe.grund">
+              Der Übungswürfel ist während der Wiedergabe gesperrt. Ein eigener Zug machte die
+              Zugfolge ungültig.
             </p>
 
-            <h3 class="marke-bereich" data-text="anstehend.marke">Anstehender Zug</h3>
+            <h3 class="marke-bereich" data-text="anstehend.marke">Nächster Handgriff</h3>
             <p class="anstehend-notation notation" id="anstehend-notation"></p>
-            <p class="anstehend-klartext" id="anstehend-klartext"></p>
-            <!-- Aus welchen Zügen der Griff entsteht, 4T-0040. Nur sichtbar,
-                 wenn er mehr als einen Zug zusammenfasst. -->
-            <p class="anstehend-griff notation" id="anstehend-griff" hidden></p>
+            <!-- **Wird angesagt**, seit 4T-0771: Der Fokus bleibt beim
+                 Weiterschalten auf der Schaltfläche. Während des Abspielens
+                 schaltet `zeigeAnstehendes` die Ansage aus. -->
+            <p
+              class="anstehend-klartext"
+              id="anstehend-klartext"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span id="anstehend-satz"></span
+              ><span class="nur-gelesen" id="anstehend-stelle"></span>
+            </p>
+            <!-- Aus welchen Zügen der Griff entsteht, 4T-0040. Leer, wenn er
+                 nur einen Zug hat; ihren Platz behält die Zeile, 4T-0825. -->
+            <p class="anstehend-griff notation"><span id="anstehend-griff"></span></p>
+            <!-- **Hier und nicht mehr in der Bühne**, 4T-0841: Mit 4T-0059 zog die
+                 Steuerung hierher, und dieser Knopf blieb zurück. Am Ende einer
+                 Vorführung stand dann «Die Zugfolge ist abgespielt» und kein Weg
+                 weiter; er lag am Telefon hinter dem Würfel und am Laptop unter dem
+                 Rand. **Unter dem Handgriff und nicht in der Steuerreihe**: Diese ist
+                 am Telefon genau so hoch, dass der Handgriff noch im Bild steht. -->
+            <button
+              type="button"
+              class="ruhend anstehend-beenden"
+              id="wiedergabe-beenden"
+              data-text="wiedergabe.beenden"
+            >
+              Wiedergabe beenden
+            </button>
+            <p class="hinweis" id="vorfuehr-haltung" data-text="wiedergabe.ausrichten" hidden>
+              Der erste Zug dreht die obere Ebene so, wie der Fall sie braucht. Danach kommt die
+              Zugfolge.
+            </p>
             <!-- Die Deutung der Marke am Würfel stand bis 4T-0041 hier. Sie
                  steht seitdem als Band in der Bühne, wo das Zeichen selbst
                  erscheint, und gilt damit auch beim Lernen. -->
@@ -491,7 +560,7 @@
             <p class="anstehend-begruendung" id="anstehend-begruendung"></p>
             <button type="button" class="ruhend anstehend-lektion" id="anstehend-lektion"></button>
 
-            <h3 class="marke-bereich" data-text="anstehend.liste">Zugfolge</h3>
+            <h3 class="marke-bereich" id="zugliste-name" data-text="anstehend.liste">Zugfolge</h3>
             <div class="zugliste notation" id="zugliste"></div>
             <!-- Die Kennzeichnungen der Liste sind nicht selbsterklärend,
                  4T-0040. Sie werden neben dem Gegenstand aufgefangen und nicht
@@ -531,7 +600,7 @@
                 </span>
               </span>
               <p class="erklaerung" data-text="zeichen.griff">
-                Eine Klammer darüber fasst Drehungen derselben Seite zu einem Handgriff zusammen.
+                Eine Klammer darüber fasst Züge derselben Seite zu einem Handgriff zusammen.
                 Dahinter steht, wie weit du drehst.
               </p>
               <span class="zeichen-muster zeichen-zuege notation" aria-hidden="true">
@@ -660,6 +729,19 @@
             </section>
           </div>
 
+          <!-- **Die Verfahren im Vergleich**, seit 4T-0334, nach 14.7 des
+               Didaktik-Konzepts: über der Wahl des Weges, weil man ihn vor der
+               Wahl braucht, und zugeklappt, weil er eine Auskunft ist und keine
+               Übung. **Ein eigener Bereich zwischen den Gruppen der Verfahren**,
+               seit 4T-0336 nach der Gegenprüfung von 3E-0086: In der Gruppe des
+               gewählten Weges kündigte die Vorlesehilfe den Vergleich aller vier
+               unter dessen Namen an. Den Aufklapper samt Überschrift setzt die
+               Verdrahtung ein. -->
+          <section
+            id="vergleich-halter"
+            class="flaeche"
+            aria-labelledby="vergleich-marke"
+          ></section>
           <!-- Der Übergang zum Verfahren CFOP, 4T-0121. Ein zweiter Bereich
                neben dem Lernpfad und nicht an seiner Stelle; er wird von
                src/view/stufe.js eingesetzt.
@@ -692,13 +774,31 @@
                Hülle ist die Klammer des Verfahrens und trägt über `role` und
                `aria-labelledby` auch für die Vorlesehilfe seinen Namen; vorher
                war die Marke ein Absatz, der nichts überschrieb. -->
-          <div class="verfahren" role="group" aria-labelledby="cfop-marke">
-            <p class="marke-verfahren" id="cfop-marke" data-text="bereich.cfop">CFOP</p>
+          <!-- **Die Marke nennt den gewählten Weg, und die Wahl steht unter ihr**,
+               seit 4T-0244. Bis dahin trug die Hülle fest den Namen CFOP; mit
+               Roux gibt es einen zweiten Weg mit Stufen, und S-0052 verlangt die
+               Wahl am Ort der Stufen und nicht in den Einstellungen. Die
+               Schaltflächen setzt die Verdrahtung, je Pfad mit Stufen eine; die
+               Wahl bleibt verborgen, solange es nur einen gibt. -->
+          <div class="verfahren" role="group" aria-labelledby="verfahren-marke">
+            <p class="marke-verfahren" id="verfahren-marke" data-text="bereich.cfop">CFOP</p>
+            <div id="pfad-wahl" class="pfad-wahl" hidden>
+              <p class="pfad-wahl-marke" id="pfad-wahl-marke" data-text="uebergang.pfadWahl">
+                Weg wählen
+              </p>
+              <div
+                id="pfad-wahl-reihe"
+                class="pfad-wahl-reihe"
+                role="group"
+                aria-labelledby="pfad-wahl-marke"
+              ></div>
+            </div>
             <section id="uebergang" class="flaeche" aria-labelledby="uebergang-marke">
               <details id="uebergang-klappe" class="klappe" open>
                 <summary>
-                  <h2 id="uebergang-marke" class="marke-bereich" data-text="bereich.uebergang">
-                    Übergang
+                  <!-- Der Titel folgt dem gewählten Weg, siehe `zeigePfadwahl`. -->
+                  <h2 id="uebergang-marke" class="marke-bereich" data-text="uebergang.titel.cfop">
+                    CFOP lernen
                   </h2>
                 </summary>
                 <div id="stufe-halter"></div>
@@ -735,16 +835,17 @@
                   </h2>
                 </summary>
                 <div id="training-halter"></div>
+                <!-- Die Übung schlechter Kanten, 4T-0312, unter der Übung der Fälle. -->
+                <div id="kanten-halter"></div>
               </details>
             </section>
           </div>
         </div>
 
         <section id="bedienung" class="flaeche" aria-labelledby="bedienung-marke">
-          <!-- Der Bereich ist ein Aufklapper, 4T-0060. Er misst offen 1231 px
-               und damit ein gutes Drittel der Seitenhöhe, trägt aber sieben
-               Einstellungen, die einmal gewählt und danach nicht mehr angefasst
-               werden.
+          <!-- Der Bereich ist ein Aufklapper, 4T-0060. Offen maß er damals ein
+               gutes Drittel der Seitenhöhe, trägt aber Einstellungen, die einmal
+               gewählt und danach nicht mehr angefasst werden.
 
                **Nativ statt gebaut.** `details` bringt Tastaturbedienung,
                Zustand und Bekanntgabe an die Vorlesehilfe mit; eine eigene
@@ -753,7 +854,7 @@
                Bereich mit nichts als seiner Marke.
 
                **Der Zustand wird nicht gespeichert.** Er als Einstellung zu
-               führen hieße, eine achte anzulegen, und 3E-0017 nimmt sich
+               führen hieße, eine weitere anzulegen, und 3E-0017 nahm sich
                ausdrücklich vor, nichts hinzuzufügen. -->
           <details id="bedienung-klappe" class="klappe">
             <summary>
@@ -767,84 +868,90 @@
                  in src/settings/katalog.js und aus src/i18n; sie hier zu
                  wiederholen hieße, zwei Wahrheiten zu pflegen. -->
 
-            <div class="feld" data-einstellung="sprache" data-art="auswahl">
-              <label data-text="einstellung.sprache">Sprache</label>
-              <p class="erklaerung" data-text="grund.sprache">
-                Zwei Zielsprachen sind zugesagt. Ohne Umschaltung wäre die zweite wertlos.
-              </p>
-            </div>
-
-            <div class="feld" data-einstellung="palette" data-art="segmente">
-              <label data-text="einstellung.palette">Würfelpalette</label>
-              <div class="farbvorschau" id="farbvorschau" aria-hidden="true">
-                <span style="background: var(--seite-u)"></span>
-                <span style="background: var(--seite-r)"></span>
-                <span style="background: var(--seite-f)"></span>
-                <span style="background: var(--seite-d)"></span>
-                <span style="background: var(--seite-l)"></span>
-                <span style="background: var(--seite-b)"></span>
+            <div class="einstellungen">
+              <div class="feld" data-einstellung="sprache" data-art="auswahl">
+                <label data-text="einstellung.sprache">Sprache</label>
+                <p class="erklaerung" data-text="grund.sprache">
+                  Gilt für alle Texte. Dein Fortschritt bleibt beim Wechsel erhalten.
+                </p>
               </div>
-              <p class="erklaerung" data-text="grund.palette">
-                Ohne alternative Palette ist der Würfel bei Rot-Grün-Schwäche nicht lösbar, sondern
-                nur zu erraten.
-              </p>
-            </div>
 
-            <div class="feld" data-einstellung="kennzeichnung" data-art="schalter">
-              <label data-text="einstellung.kennzeichnung">Kennzeichnung ohne Farbe</label>
-              <p class="erklaerung" data-text="grund.kennzeichnung">
-                Rückfallebene, wenn auch die alternative Palette nicht reicht.
-              </p>
-            </div>
+              <div class="feld" data-einstellung="palette" data-art="segmente">
+                <label data-text="einstellung.palette">Würfelfarben</label>
+                <div class="farbvorschau" id="farbvorschau" aria-hidden="true">
+                  <span style="background: var(--seite-u)"></span>
+                  <span style="background: var(--seite-r)"></span>
+                  <span style="background: var(--seite-f)"></span>
+                  <span style="background: var(--seite-d)"></span>
+                  <span style="background: var(--seite-l)"></span>
+                  <span style="background: var(--seite-b)"></span>
+                </div>
+                <p class="erklaerung" data-text="grund.palette">
+                  «Für Farbfehlsichtigkeit» zeigt Türkis statt Grün und Magenta statt Rot. Das hilft
+                  bei einer Rot-Grün-Schwäche.
+                </p>
+              </div>
 
-            <div class="feld" data-einstellung="bewegung" data-art="auswahl">
-              <label data-text="einstellung.bewegung">Bewegung</label>
-              <p class="erklaerung" data-text="grund.bewegung">
-                Bewegtbilder bereiten manchen Anwendern Beschwerden.
-              </p>
-            </div>
+              <div class="feld" data-einstellung="kennzeichnung" data-art="schalter">
+                <label data-text="einstellung.kennzeichnung">Kennzeichnung ohne Farbe</label>
+                <p class="erklaerung" data-text="grund.kennzeichnung">
+                  Jedes Feld trägt zusätzlich ein bis sechs Punkte wie ein Spielwürfel, je Farbe
+                  eine andere Zahl. Das hilft, wenn du die Farben allein nicht sicher
+                  unterscheidest.
+                </p>
+              </div>
 
-            <div class="feld" data-einstellung="ansicht" data-art="segmente">
-              <label data-text="einstellung.ansicht">Ansicht</label>
-              <p class="erklaerung" data-text="grund.ansicht">
-                Rückfallebene für schwache Geräte und für alle, die die flache Übersicht bevorzugen.
-              </p>
-            </div>
+              <div class="feld" data-einstellung="bewegung" data-art="auswahl">
+                <label data-text="einstellung.bewegung">Bewegung</label>
+                <p class="erklaerung" data-text="grund.bewegung">
+                  Wie schnell sich der Würfel dreht. Bei «Aus» springt er ohne Bewegung in die neue
+                  Lage, falls dir bewegte Bilder nicht guttun.
+                </p>
+              </div>
 
-            <div class="feld" data-einstellung="schriftgroesse" data-art="auswahl">
-              <label data-text="einstellung.schriftgroesse">Schriftgröße</label>
-              <p class="erklaerung" data-text="grund.schriftgroesse">
-                Der Lernpfad besteht überwiegend aus Text.
-              </p>
-            </div>
+              <div class="feld" data-einstellung="ansicht" data-art="segmente">
+                <label data-text="einstellung.ansicht">Ansicht</label>
+                <p class="erklaerung" data-text="grund.ansicht">
+                  Das flache Netz zeigt alle sechs Seiten zugleich. Es hilft auch, wenn der
+                  räumliche Würfel auf deinem Gerät ruckelt.
+                </p>
+              </div>
 
-            <!-- Eintrag 7 des Einstellungs-Katalogs, 4T-0148. **Als
+              <div class="feld" data-einstellung="schriftgroesse" data-art="auswahl">
+                <label data-text="einstellung.schriftgroesse">Schriftgröße</label>
+                <p class="erklaerung" data-text="grund.schriftgroesse">
+                  Gilt für alle Texte. Abstände und Schaltflächen wachsen mit.
+                </p>
+              </div>
+
+              <!-- Eintrag 7 des Einstellungs-Katalogs, 4T-0148. **Als
                  Segmentreihe und nicht als Auswahlliste**, entschieden vom
                  Product Owner am 2026-09-03: Drei kurze Werte stehen
                  nebeneinander und sind mit einem Griff erreichbar, wie bei
-                 Würfelpalette und Ansicht. Gemessen am selben Tag im schmalen
+                 Würfelfarben und Ansicht. Gemessen am selben Tag im schmalen
                  Fenster von 375 px: «Aus | 15 s | 30 s» belegt 275 px von 277
                  verfügbaren, ausgeschrieben wären es 299 px und damit eine
                  zweite Zeile. -->
-            <div class="feld" data-einstellung="inspektion" data-art="segmente">
-              <label data-text="einstellung.inspektion">Inspektionszeit</label>
-              <p class="erklaerung" data-text="grund.inspektion">
-                Beim Üben stört eine Wartezeit, beim Nachstellen des Wettkampfablaufs gehört sie
-                dazu.
-              </p>
-            </div>
+              <div class="feld" data-einstellung="inspektion" data-art="segmente">
+                <label data-text="einstellung.inspektion">Inspektionszeit</label>
+                <p class="erklaerung" data-text="grund.inspektion">
+                  Bei der Zeitnahme: Zeit, den Würfel anzusehen, bevor die Uhr läuft, wie im
+                  Wettkampf.
+                </p>
+              </div>
 
-            <!-- Eintrag 8 und damit der letzte des Katalogs, 4T-0149. **Als
+              <!-- Eintrag 8 und damit der letzte des Katalogs, 4T-0149. **Als
                  Kippschalter wie die Kennzeichnung**: Zwei Werte, die «an» und
                  «aus» heißen, sind ein Schalter. Er ist der einzige Eintrag mit
                  der Vorgabe «aus»; ein Programm, das ungefragt Geräusche macht,
                  wird stummgeschaltet und nicht bedient. -->
-            <div class="feld" data-einstellung="ton" data-art="schalter">
-              <label data-text="einstellung.ton">Ton</label>
-              <p class="erklaerung" data-text="grund.ton">
-                Zwei Signale bei der Zeitnahme: wenn die Uhr zu laufen beginnt und wenn der Würfel
-                gelöst ist.
-              </p>
+              <div class="feld" data-einstellung="ton" data-art="schalter">
+                <label data-text="einstellung.ton">Ton</label>
+                <p class="erklaerung" data-text="grund.ton">
+                  Zwei Signale bei der Zeitnahme: wenn die Uhr zu laufen beginnt und, am Bildschirm,
+                  wenn der Würfel gelöst ist.
+                </p>
+              </div>
             </div>
 
             <div class="feld">
@@ -860,7 +967,9 @@
 
             <h2 class="marke-bereich" data-text="ablage.marke">Sichern</h2>
             <p class="erklaerung" data-text="ablage.grund">
-              Der Speicher des Browsers hängt am Ort der Datei.
+              Der Speicher des Browsers hängt am Ort der Datei. Wird sie verschoben oder auf einem
+              anderen Gerät geöffnet, sind Fortschritt, Einstellungen und Zeiten dort nicht zu
+              sehen; «Als Datei sichern» nimmt sie mit.
             </p>
             <div class="feld datei-reihe">
               <button type="button" class="ruhend" id="sichern" data-text="ablage.sichern">
@@ -891,12 +1000,12 @@
           </details>
 
           <!-- Der Hinweis steht außerhalb des Aufklappers, 4T-0060. Er meldet
-               beim Start den fehlenden oder ergänzten Browserspeicher, und
-               genau dann ist der Aufklapper geschlossen; innen wäre er
-               ungesehen. Für den zweiten Fall, die Rückmeldung nach «Aus Datei
-               holen», steht er hier unmittelbar unter den beiden
-               Schaltflächen. -->
-          <p class="hinweis" id="hinweis" hidden></p>
+               beim Start den ergänzten Stand, und genau dann ist der Aufklapper
+               geschlossen; innen wäre er ungesehen. Für den zweiten Fall, die
+               Rückmeldung nach «Aus Datei holen», steht er hier unmittelbar
+               unter den beiden Schaltflächen, und vorgelesen wird sie seit
+               4T-0792. -->
+          <p class="hinweis" id="hinweis" role="status" hidden></p>
         </section>
       </main>
     </div>

@@ -43,10 +43,13 @@
 // Dieses Modul läuft in jeder Umgebung: kein Browser, kein Node, keine globalen
 // Namen. Die ESLint-Konfiguration erzwingt das.
 
-import { twoLayers } from '../core/goals.js';
-import { EDITIONS, caseIdFor, groupOfPlace, solvedIdFor, viewOfPlace } from './cases.js';
+import { applyMoves, equals } from '../core/cube.js';
+import { GOALS, twoBlocks, twoLayers } from '../core/goals.js';
+import { parseMovesOrThrow } from '../core/notation.js';
+import { EDITIONS, VIEWS, caseIdFor, groupOfPlace, solvedIdFor, viewOfPlace } from './cases.js';
+import { lessonFor } from './catalog.js';
 import { shuffled } from './scatter.js';
-import { STAGES, viewsOf } from './stages.js';
+import { PATHS, STAGES, pathOf, stageFor, viewsOf } from './stages.js';
 import { casesForStage, createStageSetup } from './stageSetup.js';
 
 /**
@@ -73,25 +76,66 @@ const MODE_VALUES = new Set(Object.values(EXERCISE_MODES));
  * Eigenschaft des Würfels und keine der Wahl des Anwenders. Die reduzierte
  * Fassung steht dabei vorn, weil sie feiner unterteilt; ein Blick, der in
  * beiden Fassungen vorkommt, behält damit seinen früheren Platz.
+ *
+ * **Je Pfad eine Reihe, seit 4T-0241.** Bis dahin stand hier eine einzige über
+ * alle Stufen, und das trug, solange es allein CFOP gab. Mit Roux hätte ein
+ * Blick der Ecken von Roux als gelöst nur gegolten, wenn auch alle Blicke von
+ * CFOP vor ihm gelöst sind, also die Kanten oben; genau die liegen bei Roux an
+ * dieser Stelle beliebig.
  */
-const VIEW_ORDER = [
-  ...new Set(
-    STAGES.flatMap((stage) => [
-      ...viewsOf(stage.key, EDITIONS.REDUCED),
-      ...viewsOf(stage.key, EDITIONS.FULL),
-    ]),
-  ),
-];
+const VIEW_ORDER = new Map(
+  Object.values(PATHS).map((pfad) => [
+    pfad,
+    [
+      ...new Set(
+        STAGES.filter((stage) => stage.path === pfad).flatMap((stage) => [
+          ...viewsOf(stage.key, EDITIONS.REDUCED),
+          ...viewsOf(stage.key, EDITIONS.FULL),
+        ]),
+      ),
+    ],
+  ]),
+);
+
+/**
+ * Was je Pfad unter allen Blicken stehen muss, seit 4T-0241: bei CFOP die
+ * ersten beiden Schichten, bei Roux die beiden Blöcke.
+ *
+ * **Ein Pfad ohne Eintrag hat keinen gelösten Blick**, und das ist Absicht: Er
+ * fiele sonst auf keine Grundlage zurück und gälte bei jeder Lage als gelöst.
+ */
+const GRUNDLAGE = new Map([
+  [PATHS.CFOP, twoLayers],
+  [PATHS.ROUX, twoBlocks],
+  // Seit 4T-0271: Die letzte Schicht von ZZ steht wie bei CFOP auf den ersten
+  // beiden Schichten, **und seit 4T-0276 dazu auf zwölf guten Kanten.** CFOP
+  // prüft die Kanten oben mit seinem ersten Blick; ZZ führt diesen Blick nicht,
+  // und ohne diese Bedingung galt ein Fall als gelungen, bei dem die Folge aus
+  // Lektion 5 zwei Kanten gekippt hatte. Gefunden in der Gegenprüfung von
+  // 3E-0080. Am Modell gefragt, denn die Stufe urteilt nicht bei gedrehtem
+  // Würfel.
+  [PATHS.ZZ, (state) => twoLayers(state) && state.eo.every((o) => o === 0)],
+]);
+
+/** Der Pfad, in dessen Reihe dieser Blick steht, oder `null`. */
+function pfadDesBlicks(view) {
+  for (const [pfad, reihe] of VIEW_ORDER) if (reihe.includes(view)) return pfad;
+  return null;
+}
 
 /**
  * Ist an dieser Lage nichts mehr zu tun, was bis zu diesem Blick zu tun war?
  *
- * Wahr, wenn die ersten beiden Schichten stehen und jeder Blick bis
+ * Wahr, wenn die Grundlage des Pfades steht, bei CFOP und ZZ die ersten beiden
+ * Schichten und bei Roux die Blöcke, und jeder Blick seines Pfades bis
  * einschließlich des genannten sein Merkmal in der gelösten Lesart trägt.
+ * **Ein Blick unter der Grundlage urteilt allein**, seit 4T-0492: das Paar
+ * vorn rechts, das vor der letzten Schicht gelöst wird.
  *
- * **Die ersten beiden Schichten sind die gemeinsame Vorbedingung aller vier
- * Blicke** und stehen deshalb vor der Schleife und nicht in ihr. Kein Blick
- * sieht sie an; wer sie zerlegt, hat den Fall trotzdem nicht gekonnt.
+ * **Die ersten beiden Schichten sind die gemeinsame Vorbedingung aller Blicke
+ * von CFOP** und stehen deshalb vor der Schleife und nicht in ihr; bei Roux
+ * sind es die beiden Blöcke, seit 4T-0241. Kein Blick sieht sie an; wer sie
+ * zerlegt, hat den Fall trotzdem nicht gekonnt.
  *
  * **Ein unbekannter Blick ist nicht gelöst und wirft nicht.** Wer einen Blick
  * nennt, den es nicht gibt, hat ein Anzeigeproblem und kein Rechenproblem;
@@ -99,17 +143,112 @@ const VIEW_ORDER = [
  * auf die Lage steht daneben und aus demselben Grund: Eine Übung, die noch
  * keinen Würfel hat, soll ein «nicht gelungen» bekommen und keinen Wurf.
  */
-export function viewSolved(state, view) {
+export function viewSolved(state, view, pfad = pfadDesBlicks(view)) {
+  // **Der Pfad kommt mit, wo er bekannt ist**, seit 4T-0271: ZZ führt die
+  // Blicke von CFOP, und die Ableitung aus dem Blick nähme den ersten Pfad.
+  // Ohne Angabe bleibt es bei ihr; dass ein geteilter Blick in jedem seiner
+  // Pfade gleich urteilt, rechnet die Prüfstrecke an allen Übungslagen nach.
   if (state === null || typeof state !== 'object') return false;
-  const stelle = VIEW_ORDER.indexOf(view);
+  const grundlage = GRUNDLAGE.get(pfad);
+  if (grundlage === undefined) return false;
+  if (!grundlage(state)) return false;
+  const reihe = VIEW_ORDER.get(pfad);
+  const stelle = reihe.indexOf(view);
+  // Ein Blick, den dieser Pfad nicht führt, ist in ihm nicht gelöst; ohne den
+  // Wächter ergäbe die leere Reihe davor ein «gelöst».
   if (stelle < 0) return false;
-  if (!twoLayers(state)) return false;
+  // **Ein Blick unter der Grundlage urteilt allein**, seit 4T-0492. Die Reihe
+  // folgt den Stufen, und der Lernweg von CFOP beginnt mit der letzten Schicht;
+  // vor dem Blick auf das Paar stehen deshalb die fünf Blicke der letzten
+  // Schicht. Gelöst wird das Paar aber vor ihr, und seine Übungslage würfelt sie
+  // durcheinander: Bis dahin galt keine einzige richtig ausgeführte Paar-Folge
+  // als gelungen, 0 von 96 Übungslagen, auch in der Fassung 2.54.0. Gefunden
+  // von der Handgriff-Nachrechnung aus 4T-0489.
+  if (UNTER_DER_GRUNDLAGE.has(view)) return caseIdFor(state, view) === solvedIdFor(view);
   // Bis **einschließlich** des genannten Blicks, daher `stelle + 1`. `every`
   // bricht beim ersten offenen Blick ab und rechnet die späteren nicht.
-  return VIEW_ORDER.slice(0, stelle + 1).every(
-    (frueher) => caseIdFor(state, frueher) === solvedIdFor(frueher),
-  );
+  return reihe
+    .slice(0, stelle + 1)
+    .every((frueher) => caseIdFor(state, frueher) === solvedIdFor(frueher));
 }
+
+/** Woran `viewSolved` je Blick misst, unter dem Namen, den der Sprachbaum trägt, 4T-0894. */
+const VIEW_GOALS = new Map([
+  [VIEWS.EDGE_ORIENTATION, 'topCrossVisible'],
+  [VIEWS.CORNER_ORIENTATION, 'topLayerOriented'],
+  [VIEWS.LAST_LAYER_ORIENTATION, 'topLayerOriented'],
+  [VIEWS.CORNER_PERMUTATION, 'topCornersUpToTurn'],
+  [VIEWS.EDGE_PERMUTATION, 'cubeUpToTurn'],
+  [VIEWS.PAIR_PLACEMENT, 'twoLayers'],
+  [VIEWS.ROUX_CORNER_ORIENTATION, 'blocksAndCornersOriented'],
+  [VIEWS.ROUX_CORNER_PERMUTATION, 'blocksAndCornersUpToTurn'],
+  [VIEWS.ROUX_CORNERS, 'blocksAndCornersUpToTurn'],
+]);
+
+/**
+ * Der Name des Ziels, an dem diese Übung gemessen wird, 4T-0894.
+ *
+ * Bei einem Fall sagt es sein Blick, bei einer Lektion ihr Zwischenziel, bei einer Stufe
+ * ohne Fälle ihr Ziel. **Dasselbe Ziel heißt überall gleich**, damit das Kreuz der
+ * Lektion 2 und das geplante bei CFOP nicht zwei Sätze tragen. Wo keines der sieben
+ * Zwischenziele passt, ist der Name die Kennung der Stelle selbst.
+ */
+export function goalNameFor(key, view = null) {
+  if (view !== null) return VIEW_GOALS.get(view) ?? null;
+  const lesson = lessonFor(key);
+  if (lesson !== null) return lesson.goal ?? key;
+  const stage = stageFor(key);
+  return GOALS.find(({ holds }) => holds === stage?.goal)?.key ?? key;
+}
+
+/** Die drei Drehungen der oberen Ebene, mit denen ein Fall ausgerichtet wird. */
+const AUSRICHTUNGEN = ['U', 'U2', "U'"].map((notation) => parseMovesOrThrow(notation));
+
+/**
+ * Die Drehung der oberen Ebene, nach der diese Folge den Fall erst löst, als Züge, oder `null`.
+ *
+ * Seit 4T-0928 die Drehung selbst und nicht nur, dass eine fehlt: Die Vorführung stellt sie voran.
+ *
+ * **`null` auch dann, wenn keine Drehung hilft**: Eine vorangestellte behauptete dort einen Weg,
+ * den es nicht gibt.
+ */
+export function topTurnFor(state, view, moves, pfad = pfadDesBlicks(view)) {
+  const loest = (lage) => viewSolved(applyMoves(lage, moves), view, pfad);
+  if (loest(state)) return null;
+  return AUSRICHTUNGEN.find((drehung) => loest(applyMoves(state, drehung))) ?? null;
+}
+
+/**
+ * Liegt `state` unterwegs auf einer dieser Folgen, begonnen bei `start` aus einer der vier
+ * Haltungen der oberen Ebene, 4T-0928? **Das Ende einer Folge zählt nicht dazu**: Dort ist sie
+ * ausgeführt, und was dann liegt, ist ihr Ergebnis.
+ *
+ * **Eine halbe Drehung zählt auch auf halbem Weg**, denn Lektion 1 nennt die Zwei selbst «zwei
+ * Vierteldrehungen». Beim Punkt liegt dort ein anderer Fall, und ohne diese Lagen wechselte die
+ * Aufgabe mitten in der richtigen Folge. Gefunden in der 50. Gegenprüfung.
+ */
+export function liesOnWay(start, state, sequences) {
+  return [[], ...AUSRICHTUNGEN].some((drehung) => {
+    const beginn = applyMoves(start, drehung);
+    return sequences.some((moves) =>
+      moves.some((zug, i) => {
+        const davor = applyMoves(beginn, moves.slice(0, i));
+        // Zug-Indizes je Seite: Viertel, halbe Drehung, Viertel zurück.
+        const halb = zug % 3 === 1 ? [zug - 1, zug + 1] : [];
+        return [davor, ...halb.map((viertel) => applyMoves(davor, [viertel]))].some((lage) =>
+          equals(lage, state),
+        );
+      }),
+    );
+  });
+}
+
+/**
+ * Die Blicke, deren Ziel in der Grundlage ihres Pfades liegt, seit 4T-0492:
+ * Das Paar vorn rechts steht, sobald die ersten beiden Schichten stehen. Sie
+ * werden vor der letzten Schicht gelöst und hängen nicht an ihr.
+ */
+const UNTER_DER_GRUNDLAGE = new Set([VIEWS.PAIR_PLACEMENT]);
 
 /**
  * Das Gewicht eines Falls, der immer verfehlt wird, gegenüber einem, der immer
@@ -350,6 +489,7 @@ export function judgeExercise(exercise, answer) {
   const correct =
     exercise.mode === EXERCISE_MODES.RECOGNITION
       ? answer === exercise.kennung
-      : viewSolved(answer, exercise.view);
+      : // Mit dem Pfad der Stufe, seit 4T-0276, wie die Stufenübung auch.
+        viewSolved(answer, exercise.view, pathOf(exercise.key));
   return { correct, mode: exercise.mode, kennung: exercise.kennung, view: exercise.view };
 }

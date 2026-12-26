@@ -47,7 +47,7 @@
  * ist, beschriebe einen Stand, den es nirgends gibt.
  *
  * **6 seit 4T-0150:** Der Datensatz trägt neben Einstellungen und Fortschritt
- * ein drittes Feld, `zeiten`, den Zeitverlauf je Weg. **Neben dem Fortschritt
+ * ein drittes Feld, `zeiten`, den Zeitverlauf je Messart. **Neben dem Fortschritt
  * und nicht darin**, weil `writeProgress` allein schreibt, was es kennt, und
  * ein fremdes Feld dort beim nächsten Sichern des Pfades verloren wäre. Ein
  * Stand der Fassung 5 trägt das Feld nicht und bekommt den leeren Verlauf, ohne
@@ -61,8 +61,21 @@
  * Einträge, von denen zwei heute keinen Gegenstand haben. Ein Stand der Fassung
  * 6 kennt das Feld nicht und übt jede Stufe in der reduzierten Fassung; er
  * verliert dabei nichts.
+ *
+ * **8 seit 4T-0231:** Der Fortschritt trägt unter `pfad` das zuletzt gewählte
+ * Verfahren, sobald es nicht CFOP ist. **Im Fortschritt und nicht hier**, aus
+ * dem Grund von Fassung 7: Die Wahl gehört zum Lernstoff und nicht zu einer
+ * Vorliebe. Ein Stand der Fassung 7 trägt das Feld nicht und öffnet bei CFOP;
+ * er verliert dabei nichts.
+ *
+ * **Fassung 8 trägt zwei weitere Felder, ohne zu steigen**, entschieden vom
+ * Projektleiter am 2026-11-22: jeder Versuch im Zeitverlauf `verfahren`, seit
+ * 4T-0300, und der Fortschritt `kanten`, die Trefferquote der Übung schlechter
+ * Kanten, seit 4T-0309. Fassung 8 ist nie ausgeliefert worden, und eine
+ * Zwischenfassung beschriebe einen Stand, den es nirgends gibt; dieselbe
+ * Begründung wie bei Fassung 5. Ein Stand ohne die Felder verliert nichts.
  */
-export const FASSUNG = 7;
+export const FASSUNG = 8;
 
 /** Schlüssel im Browserspeicher. */
 export const SCHLUESSEL = 'zauberwuerfel-trainer';
@@ -100,10 +113,11 @@ export const KATALOG = [
     name: 'kennzeichnung',
     werte: ['aus', 'an'],
     vorgabe: 'aus',
-    // Die Form der Kennzeichnung ist in 4T-0030 zu entscheiden, das
-    // Design-Konzept lässt sie in Abschnitt 9 ausdrücklich offen. Bis dahin
-    // wird der Wert geführt und abgelegt, aber nicht gezeigt.
-    wirkt: '4T-0030',
+    // Die Form der Kennzeichnung hat 4T-0030 entschieden; sie wirkt seither
+    // sofort über `data-kennzeichnung` am Wurzelknoten. Bis 4T-0462 stand hier
+    // noch der Verweis auf 4T-0030, und die Einstellungen kündigten eine
+    // spätere Wirkung an, die längst eingetreten war.
+    wirkt: 'sofort',
     herkunft: 'S-0031',
   },
   {
@@ -120,7 +134,8 @@ export const KATALOG = [
     name: 'ansicht',
     werte: ['raeumlich', 'netz'],
     vorgabe: 'raeumlich',
-    wirkt: '4T-0030',
+    // Wirkt sofort, über `main.js`; bis 4T-0462 stand hier 4T-0030, siehe oben.
+    wirkt: 'sofort',
     herkunft: 'F-0003',
   },
   {

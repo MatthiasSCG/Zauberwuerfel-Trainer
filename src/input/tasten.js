@@ -1,8 +1,8 @@
 // Die Belegung der Tastatur.
 //
 // Wer den Würfel bedient, schreibt nebenbei Notation. Die sechs Buchstaben der
-// Notation lösen die Vierteldrehung aus, die Umschalttaste die Gegenrichtung,
-// die Alt-Taste die halbe Drehung.
+// Seiten und seit 4T-0257 das M der mittleren Scheibe lösen die Vierteldrehung
+// aus, die Umschalttaste die Gegenrichtung, die Alt-Taste die halbe Drehung.
 //
 // **Dieses Modul verwendet keinen globalen Namen.** Es bekommt die Angaben
 // eines Tastendrucks als Datenwerte und liefert einen Zug-Index des Kerns.
@@ -10,6 +10,18 @@
 // Teil, der Fallunterscheidungen enthält.
 
 import { FACES } from '../core/cube.js';
+import { SLICE_BASE } from '../core/moves.js';
+import { MOVE_NAMES } from '../core/notation.js';
+
+/**
+ * Der erste Zug je Buchstabe, also die Vierteldrehung.
+ *
+ * **Die sechs Seiten und M**, seit 4T-0257 nach Frage 4 an den Sponsor. M ist
+ * die erste der drei Mittelschichten und folgt der linken Seite; E und S
+ * bleiben ohne Taste, denn kein Lernpfad verlangt sie. Innerhalb jedes
+ * Buchstabens gilt dieselbe Zählung wie bei den Seiten.
+ */
+const ERSTER_ZUG = new Map([...FACES.map((seite, index) => [seite, index * 3]), ['M', SLICE_BASE]]);
 
 /**
  * Die drei Ausprägungen je Seite, in der Zählung des Kerns.
@@ -49,11 +61,11 @@ function buchstabe(taste, lage) {
 export function zugFuerTaste({ taste, lage, umschalt = false, alt = false } = {}) {
   const zeichen = buchstabe(taste, lage);
   if (zeichen === null) return null;
-  const seite = FACES.indexOf(zeichen);
-  if (seite < 0) return null;
-  if (alt) return seite * 3 + HALBE_DREHUNG;
-  if (umschalt) return seite * 3 + GEGEN_UHRZEIGERSINN;
-  return seite * 3 + IM_UHRZEIGERSINN;
+  const erster = ERSTER_ZUG.get(zeichen);
+  if (erster === undefined) return null;
+  if (alt) return erster + HALBE_DREHUNG;
+  if (umschalt) return erster + GEGEN_UHRZEIGERSINN;
+  return erster + IM_UHRZEIGERSINN;
 }
 
 /**
@@ -64,8 +76,10 @@ export function zugFuerTaste({ taste, lage, umschalt = false, alt = false } = {}
  * abweichen; diese kann es nicht.
  */
 export function tasteFuerZug(zug) {
-  const seite = FACES[Math.floor(zug / 3)];
+  // Der Buchstabe kommt aus der Notation des Zuges und nicht aus `FACES`, denn
+  // seit 4T-0257 gibt es einen, der keine Seite ist.
   const art = zug % 3;
+  const seite = MOVE_NAMES[zug - art];
   if (art === HALBE_DREHUNG) return `Alt+${seite}`;
   if (art === GEGEN_UHRZEIGERSINN) return `⇧${seite}`;
   return seite;

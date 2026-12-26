@@ -480,6 +480,11 @@ export function erzeugeWuerfel(dokument) {
       setzeBlick({ ...grade });
     },
 
+    /** Dreht den Blick wie ein Ziehen um so viele Bildpunkte, für die Tastatur. */
+    ziehe(dx, dy) {
+      setzeBlick(nachZug(blick, dx, dy));
+    },
+
     /** Stellt die Ausgangsansicht wieder her. */
     zurueck() {
       setzeBlick({ ...AUSGANGSBLICK });
@@ -487,6 +492,9 @@ export function erzeugeWuerfel(dokument) {
 
     /** Steht der Würfel in der Ausgangsansicht? */
     istAusgangsansicht: () => gleich(blick, AUSGANGSBLICK),
+
+    /** Sieht man auf die Unterseite? Dann ist von der Oberseite nichts zu sehen. */
+    vonUnten: () => blick.x > 0,
 
     /** Meldet jede Änderung des Blicks. */
     aufBlickwechsel(rueckruf) {

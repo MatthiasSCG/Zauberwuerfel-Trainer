@@ -54,6 +54,15 @@ import { CORNERS, EDGES, FACES, composeStates, applyMove, solvedCube } from '../
  * beiden Schichten an und den Platz, in den es gehört. Die fünf darüber lesen
  * samt und sonders `UPPER_CORNERS` und `UPPER_EDGES`; dieser liest zwei
  * Steine, die überall liegen können.
+ *
+ * **Die beiden letzten gehören zu Roux und lesen dasselbe wie der zweite und
+ * der dritte**, seit 4T-0234. Ein eigener Blick ist trotzdem nötig, und der
+ * Grund liegt nicht in der Ablesung, sondern im Fall: Nach S-0053 ist ein Fall
+ * mit eigenem Erkennungsbild ein eigener Fall, und die Kennung lautet
+ * `Blick/Fall`. Ohne eigenen Blick fiele jeder Fall von Roux mit dem von CFOP
+ * zusammen, samt Text und Fortschritt. Bei Roux stehen an dieser Stelle allein
+ * die beiden Blöcke; was eine Folge dort tun darf, rechnet die Prüfstrecke an
+ * eigenen Lagen nach.
  */
 export const VIEWS = {
   EDGE_ORIENTATION: 'edgeOrientation',
@@ -62,6 +71,10 @@ export const VIEWS = {
   EDGE_PERMUTATION: 'edgePermutation',
   LAST_LAYER_ORIENTATION: 'lastLayerOrientation',
   PAIR_PLACEMENT: 'pairPlacement',
+  ROUX_CORNER_ORIENTATION: 'rouxCornerOrientation',
+  ROUX_CORNER_PERMUTATION: 'rouxCornerPermutation',
+  // Die Ecken oben bei Roux in einem Blick, der volle Umfang, seit 4T-0319.
+  ROUX_CORNERS: 'rouxCorners',
 };
 
 /**
@@ -181,6 +194,21 @@ const FEATURES = {
     return `${pairSpot(ecke, UPPER_CORNERS, PAIR_CORNER)}${state.co[ecke]}/${pairSpot(kante, UPPER_EDGES, PAIR_EDGE)}${state.eo[kante]}`;
   },
 };
+// **Dieselbe Ablesung unter eigenem Namen, und keine Abschrift.** Die Blicke
+// von Roux lesen die Ecken genau wie die von CFOP; eine zweite Fassung der
+// Funktion liefe der ersten bei der nächsten Änderung davon. Die Kanten liest
+// keiner der beiden, und das trägt bei Roux, wo sie beliebig liegen.
+FEATURES[VIEWS.ROUX_CORNER_ORIENTATION] = FEATURES[VIEWS.CORNER_ORIENTATION];
+FEATURES[VIEWS.ROUX_CORNER_PERMUTATION] = FEATURES[VIEWS.CORNER_PERMUTATION];
+// **Die Ecken in einem Blick, seit 4T-0319: Drehung und Platz verkettet**, aus
+// demselben Grund wie beim Blick auf die ganze Orientierung: Die Kleinstform
+// bildet `caseIdFor` an der ganzen Lage, und getrennt kleinst gemacht fielen
+// Fälle zusammen. **Die Drehung steht vorn**, damit `groupOfPlace` die Fälle
+// nach ihrem Drehmuster gruppiert; das ist die Nähe, in der sie sich am
+// ähnlichsten sehen, und die Kleinstform nimmt dabei das kleinste Drehmuster,
+// also genau die Kennung des Blicks aufs Drehen.
+FEATURES[VIEWS.ROUX_CORNERS] = (state) =>
+  `${FEATURES[VIEWS.CORNER_ORIENTATION](state)}/${FEATURES[VIEWS.CORNER_PERMUTATION](state)}`;
 
 /**
  * Wo ein Stein des Paares liegt, als eine Ziffer.
@@ -382,10 +410,29 @@ export const CASE_TEXTS = ['name', 'bild', 'erklaerung'];
  * selbst; sonst stünde die Verabredung zwischen Bestand und Sprachbaum an so
  * vielen Orten, wie es Aufrufer gibt.
  */
-export function textKeyFor(fall, teil) {
+export function textKeyFor(fall, teil, pfad = null) {
   if (!CASE_TEXTS.includes(teil)) throw new RangeError(`Unbekannter Baustein: ${teil}`);
+  if (PATH_TEXTS.get(pfad)?.get(fall.key)?.includes(teil)) {
+    return `fallImPfad.${pfad}.${fall.key}.${teil}`;
+  }
   return `fall.${fall.key}.${teil}`;
 }
+
+/**
+ * Die Bausteine, die ein Pfad mit eigenem Text führt, je Fall, seit 4T-0270.
+ *
+ * **Ein geteilter Fall hat in jedem Pfad dasselbe Bild und dieselbe Folge**, und
+ * deshalb stehen seine Worte einmal. Wo ein Satz in einem Pfad nicht stimmt,
+ * trägt dieser Pfad den ganzen Baustein selbst, unter `fallImPfad` im
+ * Sprachbaum; der Text der übrigen Pfade bleibt unverändert, wie AK2 von S-0061
+ * es verlangt. Bei ZZ ist das ein Satz: Er verweist auf die Arbeit des ersten
+ * Blicks von CFOP, und bei ZZ ist das Drehen der Ecken selbst der erste Blick.
+ *
+ * Der Pfad steht hier als Zeichenkette, weil `stages.js` diesen Bestand liest
+ * und nicht umgekehrt; die Prüfstrecke verlangt, dass jeder Schlüssel ein
+ * bekannter Pfad ist.
+ */
+export const PATH_TEXTS = new Map([['zz', new Map([['cornersTwoUpFrontSplit', ['erklaerung']]])]]);
 
 /**
  * Die Fälle der reduzierten Fassung.
@@ -569,7 +616,11 @@ export function textKeyFor(fall, teil) {
  *    `edgesAlong`, `cycleClockwise`, `cycleCounterClockwise`, `swapNeighbours`
  *    und `swapOpposite`. Das ist die Regel des Kantensetzens, unverändert
  *    angewandt. Absolut ist der Zyklentyp der Kanten je Klasse nicht konstant,
- *    gegen die Ecken gerechnet sehr wohl.
+ *    gegen die Ecken gerechnet sehr wohl. **Gegen die Ecken heißt**: Jede
+ *    obere Kante gehört an die Stelle, an der ihre linke Ecke jetzt steht,
+ *    und die Ecken bleiben, wo sie sind. Das Rechenskript von 4T-0160 ist
+ *    nicht erhalten; in 4T-0684 ist die Lesart gegen drei andere nachgerechnet
+ *    und als einzige passend festgeschrieben, Prüfung «AK2 aus 4T-0684».
  * 3. Die **Lage gegenüber dem gleichfarbigen Eckenpaar**, aber nur bei den
  *    zehn Fällen, bei denen die ersten beiden Teile mit einem anderen Fall
  *    zusammenfielen. Bei den beiden Ringtauschen ist es die Seite, an der die
@@ -709,7 +760,7 @@ export function textKeyFor(fall, teil) {
  * **Alle acht Bezeichner sind zweiteilig**, denn das Bild des Punktes sieht
  * wie das des Kreuzes aus jeder Haltung gleich aus. `dotAllUp` trägt dabei
  * einen zweiten Teil, den der Bestand noch nicht kannte: Beim Eckendrehen
- * kommt der Fall, in dem bereits alle vier Ecken stehen, nicht vor, weil dort
+ * kommt der Fall, in dem bereits alle vier Ecken nach oben zeigen, nicht vor, weil dort
  * nichts mehr zu tun wäre. Er reiht sich in `TwoUp`, `OneUp` und `NoneUp` ein.
  *
  * **`dotTwoUpFrontShared` trägt keine Zusage**, und das ist gemessen und nicht
@@ -779,7 +830,7 @@ export function textKeyFor(fall, teil) {
  * ihre Texte machen deshalb keine Wirkungsaussage.
  *
  * **`lineAllUp` ist der zweite der drei Fälle der linken Spalte.** Wie
- * `dotAllUp` stehen bei ihm alle vier Ecken bereits, und die Folge des
+ * `dotAllUp` zeigen bei ihm alle vier Ecken bereits nach oben, und die Folge des
  * Kantenkippens verdrehte sie; er braucht deshalb eine eigene. Anders als
  * jener wirkt sie nicht aus jeder Haltung, sondern aus zweien: Die Linie ist
  * unter einer halben Drehung dieselbe Lage, und das Erkennungsbild zeichnet
@@ -870,6 +921,18 @@ export function textKeyFor(fall, teil) {
  * für das Paar links. **So gelesen trennen die Namen alle dreizehn**, und dass
  * sie es tun, ist gegen alle 63 bestehenden Bezeichner nachgerechnet.
  * Entschieden vom Product Owner am 2026-09-06.
+ *
+ * **Schlüssel und Kommentare zählen den Winkel anders als die Namen, seit
+ * 4T-0729.** Hier und in den Schlüsseln heißt «der Winkel liegt vorn» und der
+ * letzte Teil `Left` oder `Right`: Die beiden Kanten, deren Farbe der Oberseite
+ * noch **nicht** nach oben zeigt, liegen vorn und links oder vorn und rechts.
+ * Lektion 5 und der geführte Fall nennen aber das Bild der beiden Kanten, die
+ * **schon** nach oben zeigen, den Winkel, und legen ihn hinten links. Die
+ * Namen folgen seit 4T-0729 Lektion 5: `…Right` heißt dort «Winkel hinten
+ * links», `…Left` «Winkel hinten rechts». Die Lesprobe zu 4T-0725 fand, dass
+ * ein Einsteiger die alten Namen «Winkel vorn rechts» nach Lektion 5 las und
+ * den Würfel eine halbe Drehung daneben hielt; dort löst keine der 26 Folgen.
+ * Die Schlüssel bleiben, weil sie nirgends sichtbar sind.
  *
  * **Die Ablesung ist vor der Deutung geprüft**, nach Lehre 4 in Abschnitt 14.6
  * der Konventionen: Für jeden der dreißig bestehenden Fälle dieses Blicks
@@ -1150,7 +1213,7 @@ export const CASES = [
     sequence: "R' F' R B' R' F R B",
     alternatives: ["L F L' B L F' L' B'"],
     effect: ['edgesUntouched'],
-    editions: [EDITIONS.REDUCED],
+    editions: [EDITIONS.REDUCED, EDITIONS.FULL],
   },
   {
     key: 'cornersTwoUpFrontShared',
@@ -1159,7 +1222,7 @@ export const CASES = [
     sequence: "R2 F2 R' B2 R F2 R' B2 R'",
     alternatives: ["L2 F2 L B2 L' F2 L B2 L"],
     effect: ['edgesUntouched'],
-    editions: [EDITIONS.REDUCED],
+    editions: [EDITIONS.REDUCED, EDITIONS.FULL],
   },
   {
     key: 'cornersTwoUpDiagonal',
@@ -1168,7 +1231,7 @@ export const CASES = [
     sequence: "F R B R' F' R B' R'",
     alternatives: ["L' B L F' L' B' L F"],
     effect: ['edgesUntouched'],
-    editions: [EDITIONS.REDUCED],
+    editions: [EDITIONS.REDUCED, EDITIONS.FULL],
   },
   {
     key: 'cornersOneUpFrontLeft',
@@ -1177,7 +1240,7 @@ export const CASES = [
     sequence: "L U2 L' U' L U' L'",
     alternatives: ["B' U' B U' B' U2 B"],
     effect: ['cornersAllMoved', 'edgesThreeMoved'],
-    editions: [EDITIONS.REDUCED],
+    editions: [EDITIONS.REDUCED, EDITIONS.FULL],
   },
   {
     key: 'cornersOneUpFrontRight',
@@ -1186,7 +1249,7 @@ export const CASES = [
     sequence: "R' U2 R U R' U R",
     alternatives: ["B U B' U B U2 B'"],
     effect: ['cornersAllMoved', 'edgesThreeMoved'],
-    editions: [EDITIONS.REDUCED],
+    editions: [EDITIONS.REDUCED, EDITIONS.FULL],
   },
   {
     key: 'cornersNoneUpBackPair',
@@ -1195,7 +1258,7 @@ export const CASES = [
     sequence: "F' U2 F2 U F2 U F2 U2 F'",
     alternatives: ["F U2 F2 U' F2 U' F2 U2 F"],
     effect: null,
-    editions: [EDITIONS.REDUCED],
+    editions: [EDITIONS.REDUCED, EDITIONS.FULL],
   },
   {
     key: 'cornersNoneUpSidePairs',
@@ -1204,7 +1267,7 @@ export const CASES = [
     sequence: "R U R' U R U' R' U R U2 R'",
     alternatives: ["L' U' L U' L' U L U' L' U2 L"],
     effect: ['cornersInPlace', 'edgesThreeMoved'],
-    editions: [EDITIONS.REDUCED],
+    editions: [EDITIONS.REDUCED, EDITIONS.FULL],
   },
   {
     key: 'cornersMatchedPair',
@@ -2179,6 +2242,522 @@ export const CASES = [
     id: '00/31',
     sequence: "R U R' F' U' F",
     alternatives: ["F' U' F2 R' F' R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // ------------------------------------------- Die Ecken oben bei Roux
+  //
+  // **Dieselben Fälle und Folgen wie beim Drehen der Ecken von CFOP**, seit
+  // 4T-0236, und mit Absicht nicht aus ihnen abgeleitet. Eine Ableitung im
+  // Modulrumpf änderte jeden Fall von Roux still mit, sobald einer von CFOP
+  // eine neue Folge bekommt; hier stehen sie als eigene Einträge, und die
+  // Prüfstrecke rechnet jede an den Lagen von Roux nach.
+  //
+  // **Die Zusagen über die Kanten fehlen hier, und das ist die Aussage.** Bei
+  // Roux liegen die Kanten oben beliebig, und S-0060 verlangt, dass eine
+  // Erklärung darüber nichts sagt, was der Anwender nicht braucht. Die
+  // Zusagen über die Ecken bleiben, denn ihre Erklärungen sagen sie.
+  //
+  // **Die Ecken in einem Blick, weiter unten, tragen ihre Zusagen nicht in
+  // `effect`**, seit 4T-0333: Ihre Erklärungen sagen über Haupt- und
+  // Alternativfolge Verschiedenes, `effect` gilt für beide zugleich. Was sie
+  // über Ecken, Längen, Spiegelbilder und in vier Fällen über die Kanten sagen,
+  // rechnet `test/lessons/rouxEckenWirkung.test.js` je Folge nach.
+  {
+    key: 'rouxCornersTwoUpFrontSplit',
+    view: VIEWS.ROUX_CORNER_ORIENTATION,
+    id: '0012',
+    sequence: "R' F' R B' R' F R B",
+    alternatives: ["L F L' B L F' L' B'"],
+    effect: null,
+    editions: [EDITIONS.REDUCED],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontShared',
+    view: VIEWS.ROUX_CORNER_ORIENTATION,
+    id: '0021',
+    sequence: "R2 F2 R' B2 R F2 R' B2 R'",
+    alternatives: ["L2 F2 L B2 L' F2 L B2 L"],
+    effect: null,
+    editions: [EDITIONS.REDUCED],
+  },
+  {
+    key: 'rouxCornersTwoUpDiagonal',
+    view: VIEWS.ROUX_CORNER_ORIENTATION,
+    id: '0102',
+    sequence: "F R B R' F' R B' R'",
+    alternatives: ["L' B L F' L' B' L F"],
+    effect: null,
+    editions: [EDITIONS.REDUCED],
+  },
+  {
+    key: 'rouxCornersOneUpFrontLeft',
+    view: VIEWS.ROUX_CORNER_ORIENTATION,
+    id: '0111',
+    sequence: "L U2 L' U' L U' L'",
+    alternatives: ["B' U' B U' B' U2 B"],
+    effect: ['cornersAllMoved'],
+    editions: [EDITIONS.REDUCED],
+  },
+  {
+    key: 'rouxCornersOneUpFrontRight',
+    view: VIEWS.ROUX_CORNER_ORIENTATION,
+    id: '0222',
+    sequence: "R' U2 R U R' U R",
+    alternatives: ["B U B' U B U2 B'"],
+    effect: ['cornersAllMoved'],
+    editions: [EDITIONS.REDUCED],
+  },
+  {
+    key: 'rouxCornersNoneUpBackPair',
+    view: VIEWS.ROUX_CORNER_ORIENTATION,
+    id: '1122',
+    sequence: "F' U2 F2 U F2 U F2 U2 F'",
+    alternatives: ["F U2 F2 U' F2 U' F2 U2 F"],
+    effect: null,
+    editions: [EDITIONS.REDUCED],
+  },
+  {
+    key: 'rouxCornersNoneUpSidePairs',
+    view: VIEWS.ROUX_CORNER_ORIENTATION,
+    id: '1212',
+    sequence: "R U R' U R U' R' U R U2 R'",
+    alternatives: ["L' U' L U' L' U L U' L' U2 L"],
+    effect: ['cornersInPlace'],
+    editions: [EDITIONS.REDUCED],
+  },
+  // Die zwei Fälle zum Setzen, seit 4T-0238, aus demselben Grund ohne die
+  // Zusagen über die Kanten.
+  {
+    key: 'rouxCornersMatchedPair',
+    view: VIEWS.ROUX_CORNER_PERMUTATION,
+    id: '0132',
+    sequence: "R B' R F2 R' B R F2 R2",
+    alternatives: ["L' B L' F2 L B' L' F2 L2"],
+    effect: null,
+    editions: [EDITIONS.REDUCED],
+  },
+  {
+    key: 'rouxCornersNoMatchedPair',
+    view: VIEWS.ROUX_CORNER_PERMUTATION,
+    id: '0321',
+    sequence: "R B' R F2 R' B R F2 R2 U' R B' R F2 R' B R F2 R2",
+    alternatives: ["L' B L' F2 L B' L' F2 L2 U L' B L' F2 L B' L' F2 L2"],
+    effect: null,
+    editions: [EDITIONS.REDUCED],
+  },
+  // ------------------------------ Die Ecken oben bei Roux in einem Blick
+  //
+  // **Der volle Umfang, seit 4T-0320, in acht Gruppen nach dem Drehmuster der
+  // Ecken.** Jede Folge ist in diesem Projekt gerechnet, mit
+  // `scripts/roux-folgen-suchen.mjs`, oder stammt aus dem Bestand, wenn die
+  // Rechnung zeigt, dass sie den Fall löst, `scripts/roux-eckenfolgen-messen.mjs`.
+  // Die Ziffern der Kennung sind Drehung und Platz der vier Ecken oben.
+  //
+  // Die Gruppe `0000`: Alle vier Ecken zeigen die Farbe von oben schon nach
+  // oben. **Mit Paar die Folge der reduzierten Fassung**, damit der Anwender
+  // hier nichts neu lernt; **ohne Paar eine Folge aus elf Zügen** statt der
+  // zwei aus zusammen neunzehn, und dort ist der Gewinn des einen Blicks am
+  // größten.
+  {
+    key: 'rouxCornersAllUpMatchedPair',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0000/0132',
+    sequence: "R B' R F2 R' B R F2 R2",
+    alternatives: ["L' B L' F2 L B' L' F2 L2"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersAllUpNoMatchedPair',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0000/0321',
+    sequence: "F2 U2 R2 U' F2 U2 R2 U F2 U2 R2",
+    alternatives: ["R2 U2 F2 U' R2 U2 F2 U R2 U2 F2"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // Die Gruppe `0012`, seit 4T-0321: zwei Ecken vorn, die Farben zur Seite.
+  // **Alle sechs aus derselben Haltung**, mit den fertigen Ecken vorn; danach
+  // trennen die Eckfelder vorn und hinten die Fälle. Die beiden Folgen der zwei
+  // Blicke lösen hier je einen der Spiegelfälle ganz.
+  {
+    key: 'rouxCornersTwoUpFrontSplitPairFront',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0012/0123',
+    sequence: "R' F' R U R2 F2 U' F' U F' R2",
+    alternatives: ["R' F2 R2 U2 F U F' U R2 F2 R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSplitPairsBoth',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0012/0132',
+    sequence: "L' B L U2 R2 F R F' R",
+    alternatives: ["R B' R' U2 L2 F' L' F L'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSplitPairBack',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0012/0321',
+    sequence: "F2 R2 F U' L' U L F' R2 F2",
+    alternatives: ["F2 L2 F' U R U' R' F L2 F2"],
+    // Die Erklärung sagt es, und beide Folgen halten es, nachgerechnet.
+    effect: ['cornersAllMoved'],
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSplitOppositeBoth',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0012/0312',
+    sequence: "F R' U' R F' R' U F' R",
+    alternatives: ["F R2 F L2 F' R2 F L2 F2"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSplitCrossLeft',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0012/0231',
+    sequence: "L F L' B L F' L' B'",
+    alternatives: ["F' U' F U F R' F' R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSplitCrossRight',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0012/0213',
+    sequence: "R' F' R B' R' F R B",
+    alternatives: ["F U F' U' F' L F L'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // Die Gruppe `0021`, seit 4T-0322: zwei Ecken vorn, die Farben nach hinten.
+  // **Alle sechs mit der Farbe von oben hinten**; danach trennen vorn, rechts
+  // und links die Fälle. Ab hier gilt für die Wahl der Folgen die Regel aus
+  // 4T-0322: die kürzeste aus der Haltung der Ansage, bei gleicher Länge die
+  // aus dem Bestand, und als Alternative eine zweite aus derselben Haltung.
+  {
+    key: 'rouxCornersTwoUpFrontSharedPairFront',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0021/0123',
+    sequence: "R B2 R2 U B' U B U2 R2 B2 R'",
+    alternatives: ["R2 F' R F' U' F2 R U' R' U R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSharedPairFrontOppositeSides',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0021/0132',
+    sequence: "F U F' R2 U' R F' R' U R2",
+    alternatives: ["F R' F' R2 U R' F' U2 F R U2 R'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSharedOppositeFront',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0021/0321',
+    sequence: "R' F' U' F U R",
+    alternatives: ["B' U' B' R B R' U B"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSharedOppositeAll',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0021/0312',
+    sequence: "R2 F2 R' B2 R F2 R' B2 R'",
+    alternatives: ["L2 F2 L B2 L' F2 L B2 L"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSharedCrossRight',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0021/0231',
+    sequence: "R2 U R' B2 R U' R' B2 R'",
+    alternatives: ["L R F R' U2 R F' R' U2 L'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpFrontSharedCrossLeft',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0021/0213',
+    sequence: "L2 U' L B2 L' U L B2 L",
+    alternatives: ["R' L' F' L U2 L' F L U2 R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // Die Gruppe `0102`, seit 4T-0323: zwei Ecken über Eck, ausgerichtet wie bei
+  // den zwei Blicken. **Bei `0213` steht eine Folge mit zehn Zügen**, obwohl es
+  // eine mit neun gibt: Jene löst aus einer anderen Haltung, und die Gruppe
+  // wird aus einer gelesen.
+  {
+    key: 'rouxCornersTwoUpDiagonalNeighboursFarRight',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0102/0123',
+    sequence: "F U2 F' U2 R2 F2 L F' L' F2 R2",
+    alternatives: ["L F2 L2 U' L U' R U' R2 F2 R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpDiagonalNeighboursSameRight',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0102/0321',
+    sequence: "L' U2 R U' L U R2 F2 R",
+    alternatives: ["F' L' U' L F2 R' F' R2 U' R'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpDiagonalOppositeRightFar',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0102/0132',
+    sequence: "R B2 R U R' B2 R U' R2",
+    alternatives: ["F' U2 F2 R' F' R U2 L F L'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpDiagonalOppositeRightSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0102/0312',
+    sequence: "F U2 F' U2 R' F' R",
+    alternatives: ["F R B R' F' R B' R'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpDiagonalOppositeFrontSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0102/0231',
+    sequence: "R' F' L' F R F' L F",
+    alternatives: ["B' R' U2 R2 U B U' B' R' U2 B"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersTwoUpDiagonalOppositeFrontFar',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0102/0213',
+    sequence: "B' U2 F' R' F U2 F' R F B",
+    alternatives: ["B' L U2 R' U2 R U2 L' U2 B"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // Die Gruppe `0111`, seit 4T-0324: eine Ecke vorn links, ausgerichtet wie
+  // bei den zwei Blicken. **Unterschieden an einem Bezugsfeld**, dem linken
+  // Feld der fertigen Ecke, gegen zwei Felder der hinteren Ecken.
+  {
+    key: 'rouxCornersOneUpFrontLeftSameNeighbour',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0111/0123',
+    sequence: "L U2 L' U' L U' L'",
+    alternatives: ["B' U' B U' B' U2 B"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontLeftSameOpposite',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0111/0132',
+    sequence: "F U2 F' U2 F' L F L'",
+    alternatives: ["R' F' U' F2 U F' R F U' F'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontLeftNeighbourSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0111/0213',
+    sequence: "L' B L F' L2 B' L2 F",
+    alternatives: ["F' U2 F2 U F2 L' U L F2 U' F'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontLeftOppositeSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0111/0312',
+    sequence: "F' L U2 L' F L F' U2 F L'",
+    alternatives: ["R B2 R2 U2 R B' R' U2 R2 B2 R'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontLeftNeighbourOpposite',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0111/0231',
+    sequence: "B' U F U' B U F'",
+    alternatives: ["F' U' F L F' L' U L F L'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontLeftOppositeNeighbour',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0111/0321',
+    sequence: "F' U' F U' F R' F' R F' U2 F",
+    alternatives: ["R U2 R' U F' U' F U' R U' R'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // Die Gruppe `0222`, seit 4T-0325: eine Ecke vorn rechts, das Spiegelbild
+  // der Gruppe davor, und genau gespiegelt unterschieden.
+  {
+    key: 'rouxCornersOneUpFrontRightSameNeighbour',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0222/0123',
+    sequence: "R' U2 R U R' U R",
+    alternatives: ["B U B' U B U2 B'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontRightNeighbourSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0222/0132',
+    sequence: "R B' R' F R2 B R2 F'",
+    alternatives: ["F U2 F2 U' F2 R U' R' F2 U F"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontRightSameOpposite',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0222/0213',
+    sequence: "F' U2 F U2 F R' F' R",
+    alternatives: ["L F U F2 U' F L' F' U F"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontRightNeighbourOpposite',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0222/0312',
+    sequence: "B U' F' U B' U' F",
+    alternatives: ["F R' F' U' F R F' R' U R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontRightOppositeSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0222/0231',
+    sequence: "F R' U2 R F' R' F U2 F' R",
+    alternatives: ["R B2 R2 U2 R B R' U2 R2 B2 R'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersOneUpFrontRightOppositeNeighbour',
+    view: VIEWS.ROUX_CORNERS,
+    id: '0222/0321',
+    sequence: "F U F' U F' L F L' F U2 F'",
+    alternatives: ["F U R U' R' U F' U F U2 F'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // Die Gruppe `1122`, seit 4T-0326: keine Ecke oben, das Paar hinten,
+  // unterschieden vorn und an einem Kreuzmerkmal.
+  {
+    key: 'rouxCornersNoneUpBackPairOppositeNeighbour',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1122/0123',
+    sequence: "F' U2 F2 U F2 U F2 U2 F'",
+    alternatives: ["F U2 F2 U' F2 U' F2 U2 F"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpBackPairOppositeSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1122/0231',
+    sequence: "F' L F' L' F2 U2 R' F R F'",
+    alternatives: ["F R' F R F2 U2 L F' L' F"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpBackPairNeighbourOpposite',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1122/0132',
+    sequence: "F U2 F' U2 F' L F2 U F' U' L'",
+    alternatives: ["F' U' L' U L2 F L' U2 R' F2 R"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpBackPairNeighbourSame',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1122/0312',
+    sequence: "F U R U' R2 F' R U2 R U2 R'",
+    alternatives: ["R' U' R' F2 R2 U R' F2 R' F2 R2"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpBackPairSameOpposite',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1122/0213',
+    sequence: "R B' R' B U2 R B' R' B2 U2 B'",
+    alternatives: ["L' B L B' U2 L' B L B2 U2 B"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpBackPairSameNeighbour',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1122/0321',
+    sequence: "F R U R' U F' U' F U' F'",
+    alternatives: ["F' L' U' L U' F U F' U F"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  // Die Gruppe `1212`, seit 4T-0327, die letzte: keine Ecke oben, zwei Paare
+  // seitlich. **Zwei Fälle brauchen einen Zusatz zur Ansage**, denn sie lässt
+  // zwei Haltungen zu, und ihre Folgen wirken nur aus einer.
+  {
+    key: 'rouxCornersNoneUpSidePairsOppositeBoth',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1212/0123',
+    sequence: "F' U2 F U2 F U2 F U2 F'",
+    alternatives: ["R U R' U R U' R' U R U2 R'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpSidePairsPairBack',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1212/0132',
+    sequence: "R U2 R2 F R F' U2 R' F R F'",
+    alternatives: ["R U2 R2 U' R U' R' U2 F R F'"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpSidePairsNeighbourBoth',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1212/0213',
+    sequence: "F' L F L' U2 F2 R' F' R F'",
+    alternatives: ["B L' B' L U L' B L B2 U B"],
+    effect: null,
+    editions: [EDITIONS.FULL],
+  },
+  {
+    key: 'rouxCornersNoneUpSidePairsPairsBoth',
+    view: VIEWS.ROUX_CORNERS,
+    id: '1212/0321',
+    sequence: "F R2 F2 U2 F R2 F' U2 F2 R2 F'",
+    alternatives: ["F' L2 F2 U2 F' L2 F U2 F2 L2 F"],
     effect: null,
     editions: [EDITIONS.FULL],
   },

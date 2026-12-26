@@ -1,4 +1,5 @@
-// Das Tastenfeld: achtzehn Drucktasten in sechs Dreierblöcken.
+// Das Tastenfeld: einundzwanzig Drucktasten in sieben Dreierblöcken, die
+// achtzehn der Seiten und seit 4T-0257 drei für M.
 //
 // Ein Auswahlfeld mit achtzehn Einträgen ist zum Ausprobieren brauchbar und
 // zum Üben unbrauchbar; wer eine Zugfolge nachvollziehen will, klickt sich
@@ -8,21 +9,19 @@
 // Übersicht, die S-0007 in AK3 verlangt, und es gibt keine getrennte Legende,
 // die von der Belegung abweichen könnte.
 
-import { FACES, MOVE_COUNT } from '../core/cube.js';
+import { MOVE_COUNT } from '../core/cube.js';
 import { MOVE_NAMES } from '../core/notation.js';
-import { tasteFuerZug } from './tasten.js';
+import { tasteFuerZug, zugFuerTaste } from './tasten.js';
 
 /**
- * Die Blöcke in ihrer Anordnung, je zwei nebeneinander.
+ * Die Blöcke in ihrer Anordnung, je Zeile einer oder zwei.
  *
  * Gegenüberliegende Seiten stehen als Paar, weil sie am Würfel eines bilden
- * und im Lernpfad meist zusammen auftreten.
+ * und im Lernpfad meist zusammen auftreten. **M steht allein in der vierten
+ * Zeile**, seit 4T-0257 nach Frage 4 an den Sponsor: Die mittlere Scheibe hat
+ * keine Gegenseite, und neben einer Seite stünde sie wie deren Partner.
  */
-export const BLOCK_PAARE = [
-  ['U', 'D'],
-  ['R', 'L'],
-  ['F', 'B'],
-];
+export const BLOCK_PAARE = [['U', 'D'], ['R', 'L'], ['F', 'B'], ['M']];
 
 /**
  * Baut das Tastenfeld. `aufZug` bekommt den Zug-Index.
@@ -50,12 +49,14 @@ export function erzeugeTastenfeld(dokument, aufZug, aufZeigen = () => {}) {
       // bei breiten Fenstern links und rechts vom Würfel statt untereinander,
       // und ihre Stellung im Dokument sagt dann nichts mehr über ihren Platz.
       block.dataset.seite = seite;
-      const seitenIndex = FACES.indexOf(seite);
+      // Der erste Zug des Blocks kommt aus der Belegung der Tastatur, damit
+      // Feld und Tastatur dieselbe Quelle haben, auch für M.
+      const erster = zugFuerTaste({ taste: seite });
       // Im Uhrzeigersinn, dagegen, halbe Drehung. Die Reihenfolge folgt der
       // Notation und nicht der Zählung des Kerns: Wer U liest, erwartet U'
       // daneben und nicht U2.
       for (const art of [0, 2, 1]) {
-        const zug = seitenIndex * 3 + art;
+        const zug = erster + art;
         const taste = dokument.createElement('button');
         taste.type = 'button';
         taste.className = 'zugtaste ruhend notation';
@@ -64,7 +65,7 @@ export function erzeugeTastenfeld(dokument, aufZug, aufZeigen = () => {}) {
         notation.className = 'zugtaste-notation';
         notation.textContent = MOVE_NAMES[zug];
         const kuerzel = dokument.createElement('span');
-        kuerzel.className = 'zugtaste-kuerzel';
+        kuerzel.className = 'zugtaste-kuerzel nur-tastatur';
         kuerzel.textContent = tasteFuerZug(zug);
         taste.append(notation, kuerzel);
         taste.addEventListener('click', () => aufZug(zug));
@@ -119,10 +120,10 @@ export function erzeugeTastenfeld(dokument, aufZug, aufZeigen = () => {}) {
       for (const taste of tasten.values()) taste.disabled = ja;
     },
 
-    /** Alle achtzehn Tasten, für die Prüfung von außen. */
+    /** Alle Tasten, für die Prüfung von außen. */
     anzahl: () => tasten.size,
   };
 }
 
-/** Die Zahl der Tasten, die das Feld tragen muss. */
-export const TASTEN_ZAHL = MOVE_COUNT;
+/** Die Zahl der Tasten, die das Feld tragen muss: die achtzehn der Seiten und drei für M. */
+export const TASTEN_ZAHL = MOVE_COUNT + 3;

@@ -1,4 +1,5 @@
-// Die vier Stufen des Übergangs zum Verfahren CFOP als Daten.
+// Die Stufen der Wege nach dem Anfängerverfahren als Daten: die vier des
+// Übergangs zu CFOP und seit 4T-0241 die erste von Roux.
 //
 // Sie stehen neben den zehn Lektionen und nicht unter ihnen. **Der Grund ist
 // gemessen und nicht erwogen:** Eine Stufe als elfte Lektion in `LESSONS`
@@ -30,7 +31,18 @@
 // Dieses Modul läuft in jeder Umgebung: kein Browser, kein Node, keine globalen
 // Namen. Die ESLint-Konfiguration erzwingt das.
 
-import { bottomCross, cubeSolved, topLayerOriented, twoLayers } from '../core/goals.js';
+import {
+  bottomCross,
+  cubeSolved,
+  edgesGoodAndLineInView,
+  twoLayersAndEdgesGoodInView,
+  leftBlockInView,
+  topLayerOriented,
+  twoBlocksAndTopCorners,
+  twoBlocks,
+  twoBlocksInView,
+  twoLayers,
+} from '../core/goals.js';
 import { EDITIONS, VIEWS, casesForView } from './cases.js';
 
 /** Wie viele gelungene Anwendungen eine Stufe ohne Fallmenge verlangt. */
@@ -46,7 +58,25 @@ const APPLICATIONS = 3;
 const BEKANNTE_FASSUNGEN = Object.values(EDITIONS);
 
 /**
- * Die vier Stufen in der Reihenfolge des Pfades.
+ * Die Verfahren, zu denen eine Stufe gehören kann, seit 4T-0226.
+ *
+ * In der Bauart von `EDITIONS`: ein Wert mit sprechendem Namen statt einer
+ * Zeichenkette an jeder Aufrufstelle. **CFOP, seit 4T-0241 Roux und seit
+ * 4T-0271 ZZ**, jeder mit seiner ersten Stufe und nicht vorher, denn ein Pfad
+ * ohne Stufe wäre ein Gefäß, das jede Auskunft eigens auszunehmen hätte.
+ */
+export const PATHS = {
+  CFOP: 'cfop',
+  // Seit 4T-0241, mit seiner ersten Stufe und nicht vorher.
+  ROUX: 'roux',
+  // Seit 4T-0271, ebenso.
+  ZZ: 'zz',
+};
+
+const BEKANNTE_PFADE = new Set(Object.values(PATHS));
+
+/**
+ * Die Stufen aller Pfade, je Pfad zusammenhängend und in seiner Reihenfolge.
  *
  * Sie läuft dem Lösungsweg entgegen und beginnt bei der letzten Schicht;
  * Abschnitt 11.2 des Didaktik-Konzepts begründet das und nennt als schwersten
@@ -88,6 +118,8 @@ export const STAGES = [
   {
     number: 1,
     key: 'orientLastLayer',
+    basis: twoLayers,
+    path: PATHS.CFOP,
     requires: 'solveAlone',
     goal: topLayerOriented,
     views: {
@@ -98,6 +130,8 @@ export const STAGES = [
   {
     number: 2,
     key: 'permuteLastLayer',
+    basis: (state) => twoLayers(state) && topLayerOriented(state),
+    path: PATHS.CFOP,
     requires: 'orientLastLayer',
     goal: cubeSolved,
     views: {
@@ -108,6 +142,8 @@ export const STAGES = [
   {
     number: 3,
     key: 'firstTwoLayers',
+    basis: bottomCross,
+    path: PATHS.CFOP,
     requires: 'permuteLastLayer',
     goal: twoLayers,
     // **Die einzige Stufe, deren Fassungen sich in der Art unterscheiden und
@@ -120,8 +156,131 @@ export const STAGES = [
   {
     number: 4,
     key: 'plannedCross',
+    path: PATHS.CFOP,
     requires: 'firstTwoLayers',
     goal: bottomCross,
+    views: { [EDITIONS.REDUCED]: [], [EDITIONS.FULL]: [] },
+  },
+  // **Die erste Stufe von Roux, seit 4T-0241.** Sie setzt wie die erste von
+  // CFOP das Anfängerverfahren voraus und nicht CFOP: Der Weg zu Roux beginnt
+  // nach Abschnitt 12.2 des Didaktik-Konzepts beim Anfängerverfahren, und wer
+  // CFOP kann, kennt ihre Fälle schon. Die Nummer zählt im eigenen Pfad.
+  //
+  // **Der volle Umfang ist leer**, bis 3E-0074 die zweiundvierzig Fälle bringt.
+  // Die Weiche der Freigabe sieht die reduzierte Fassung an, und dort stehen die
+  // neun Fälle; die Stufe ist damit eine Fallsammlung wie die ersten beiden von
+  // CFOP.
+  {
+    number: 1,
+    key: 'rouxTopCorners',
+    basis: twoBlocks,
+    path: PATHS.ROUX,
+    requires: 'solveAlone',
+    goal: twoBlocksAndTopCorners,
+    views: {
+      [EDITIONS.REDUCED]: [VIEWS.ROUX_CORNER_ORIENTATION, VIEWS.ROUX_CORNER_PERMUTATION],
+      // Seit 4T-0328 der volle Umfang, ein Blick mit allen 42 Fällen aus 3E-0074.
+      [EDITIONS.FULL]: [VIEWS.ROUX_CORNERS],
+    },
+  },
+  // **Die zweite Stufe von Roux, die letzten sechs Kanten, seit 4T-0259.** Eine
+  // Denkweise ohne Fallmenge, nach 12.4 des Didaktik-Konzepts erklärt und nicht
+  // gelernt; frei wird die nächste nach drei gelungenen Anwendungen, 12.5.
+  //
+  // **Das Ziel ist der gelöste Würfel am Zustand des Modells**, und das genügt
+  // auch nach M: Bild und Zustand urteilen über «gelöst» gleich, gemessen in
+  // 4T-0258. Die Übungslage dagegen trägt eine Haltung, `rouxSetup.js`.
+  {
+    number: 2,
+    key: 'rouxLastSixEdges',
+    path: PATHS.ROUX,
+    requires: 'rouxTopCorners',
+    goal: cubeSolved,
+    // **Auch dieses Ziel gilt in jeder Haltung**, seit 4T-0264 nach der
+    // Gegenprüfung von 3E-0076: Ein gelöster Würfel ist im Modell gelöst,
+    // gleich wie er gehalten wird, und AK8 von S-0055 verlangt das Urteil
+    // auch dann. Ohne das Feld zählte ein gelöster Würfel nach «R L' M'» nie.
+    seesOrientation: true,
+    views: { [EDITIONS.REDUCED]: [], [EDITIONS.FULL]: [] },
+  },
+  // **Die dritte Stufe von Roux, der zweite Block, seit 4T-0262.** Eine
+  // Denkweise wie die zweite. **Ihr Ziel urteilt am Bild**, `seesOrientation`:
+  // Beide Blöcke stehen, gleich wie die mittlere Scheibe steht, und das kann
+  // der Zustand des Modells allein nicht sagen, gemessen in 4T-0256.
+  {
+    number: 3,
+    key: 'rouxSecondBlock',
+    path: PATHS.ROUX,
+    requires: 'rouxLastSixEdges',
+    goal: twoBlocksInView,
+    seesOrientation: true,
+    views: { [EDITIONS.REDUCED]: [], [EDITIONS.FULL]: [] },
+  },
+  // **Die vierte Stufe von Roux, der erste Block geplant, seit 4T-0266.** Eine
+  // Denkweise wie das geplante Kreuz bei CFOP; geübt am verwürfelten Würfel,
+  // gezählt, sobald der linke Block steht, in jeder Haltung. Ob geplant wurde,
+  // prüft das Programm nicht, S-0057.
+  {
+    number: 4,
+    key: 'rouxPlannedBlock',
+    path: PATHS.ROUX,
+    requires: 'rouxSecondBlock',
+    goal: leftBlockInView,
+    seesOrientation: true,
+    views: { [EDITIONS.REDUCED]: [], [EDITIONS.FULL]: [] },
+  },
+  // **Die erste Stufe von ZZ, seit 4T-0271.** Die letzte Schicht bei guten
+  // Kanten in drei Blicken, mit den Fällen, Folgen und Bildern von CFOP
+  // unverändert, nach 13.4 des Didaktik-Konzepts; die Fälle zählen in beiden
+  // Pfaden, 4T-0228.
+  //
+  // **Der volle Umfang seit 4T-0298**, achtundzwanzig Fälle in zwei Blicken
+  // nach 13.6: erst die sieben zum Drehen der Ecken, dieselben wie im geführten
+  // Weg, dann die einundzwanzig zum Setzen der ganzen Schicht aus dem vollen
+  // Umfang von CFOP. **Die Ecken zu drehen bleibt ein eigener Blick**, anders
+  // als bei CFOP, dessen voller Umfang das Orientieren in einem Blick fasst:
+  // Bei guten Kanten sind es sieben Fälle und nicht siebenundfünfzig, und ein
+  // Blick über beides wäre hier derselbe wie der über die Ecken allein.
+  {
+    number: 1,
+    key: 'zzLastLayer',
+    basis: twoLayers,
+    path: PATHS.ZZ,
+    requires: 'solveAlone',
+    goal: cubeSolved,
+    views: {
+      [EDITIONS.REDUCED]: [
+        VIEWS.CORNER_ORIENTATION,
+        VIEWS.CORNER_PERMUTATION,
+        VIEWS.EDGE_PERMUTATION,
+      ],
+      [EDITIONS.FULL]: [VIEWS.CORNER_ORIENTATION, VIEWS.EDGE_PERMUTATION],
+    },
+  },
+  // **Die zweite Stufe von ZZ, seit 4T-0280**: alle zwölf Kanten gut und die
+  // Linie, S-0062. Eine Denkweise ohne Fallsammlung, geübt am verwürfelten
+  // Würfel. **Ihr Ziel urteilt am Bild**, `seesOrientation`, denn gut heißt
+  // eine Kante bezogen auf die Achse vorn–hinten des Anwenders und nicht des
+  // Modells; gemessen in 4T-0275.
+  {
+    number: 2,
+    key: 'zzEdgesAndLine',
+    path: PATHS.ZZ,
+    requires: 'zzLastLayer',
+    goal: edgesGoodAndLineInView,
+    seesOrientation: true,
+    views: { [EDITIONS.REDUCED]: [], [EDITIONS.FULL]: [] },
+  },
+  // **Die dritte und letzte Stufe von ZZ, seit 4T-0286**: über der Linie beide
+  // Blöcke allein mit R, L und U, S-0063. Eine Denkweise, geübt an Lagen aus
+  // `zzBlockSetup.js`; ihr Ziel urteilt am Bild, wie das der zweiten.
+  {
+    number: 3,
+    key: 'zzBlocks',
+    path: PATHS.ZZ,
+    requires: 'zzEdgesAndLine',
+    goal: twoLayersAndEdgesGoodInView,
+    seesOrientation: true,
     views: { [EDITIONS.REDUCED]: [], [EDITIONS.FULL]: [] },
   },
 ];
@@ -133,9 +292,106 @@ export function stageFor(key) {
   return STAGE_BY_KEY.get(key) ?? null;
 }
 
+/**
+ * Steht an dieser Lage, worauf die Stufe aufbaut, 4T-0303?
+ *
+ * **`basis` steht allein bei den Stufen mit Fallmenge**, denn nur dort lesen
+ * Blicke die Lage: bei den beiden Stufen der letzten Schicht die ersten
+ * Schichten, beim Setzen dazu die orientierte letzte Schicht, beim Einlegen der
+ * Paare das Kreuz und bei Roux die Blöcke. Ohne diese Frage meldete die Anzeige
+ * an einem verwürfelten Würfel «der volle Umfang deckt sie ab», denn der erste
+ * Blick findet dort etwas zu tun und keinen Fall; gefunden in der Gegenprüfung
+ * von 3E-0083, 1366-mal in 2000 Würfeln.
+ *
+ * **Nicht die Grundlage des Pfades aus `exercise.js`.** Jene gilt für das
+ * Urteil über einen Blick und ist bei CFOP für alle Stufen dieselbe, die ersten
+ * beiden Schichten; beim Einlegen der Paare wäre sie das Ziel der Stufe und
+ * nicht ihr Anfang. Eine Stufe ohne Eintrag baut auf nichts auf.
+ */
+export function basisHolds(key, state) {
+  const stage = stageFor(key);
+  if (stage === null || typeof stage.basis !== 'function') return true;
+  return stage.basis(state);
+}
+
 /** Gehört dieser Bezeichner zu einer Stufe? */
 export function isStage(key) {
   return STAGE_BY_KEY.has(key);
+}
+
+/** Der Pfad einer Stufe, oder `null` bei einem unbekannten Bezeichner. */
+export function pathOf(key) {
+  return stageFor(key)?.path ?? null;
+}
+
+/**
+ * Die Stufen eines Pfades in ihrer Reihenfolge, oder eine leere Liste.
+ *
+ * **Die Reihenfolge ist die von `STAGES`**, und `pathProblems` stellt sicher,
+ * dass sie die der Kette über `requires` ist. Kein Wurf bei einem unbekannten
+ * Pfad, aus demselben Grund wie bei `viewsOf`.
+ */
+export function stagesOfPath(path) {
+  return STAGES.filter((stage) => stage.path === path);
+}
+
+/**
+ * Was an einem Stufenbestand nicht zur Bauart der Pfade passt, als Liste von
+ * Sätzen; leer, wenn alles passt. Seit 4T-0226.
+ *
+ * Drei Regeln, und jede trägt eine Rechnung, die sonst still falsch würde:
+ *
+ * 1. **Jede Stufe trägt einen bekannten Pfad.** Ohne ihn fiele sie aus jeder
+ *    Auskunft je Pfad heraus und stünde trotzdem im Bestand.
+ * 2. **Die erste Stufe eines Pfades setzt eine Lektion voraus, jede weitere die
+ *    vorige Stufe desselben Pfades.** Die Freigabe läuft über `requires`; eine
+ *    Kette, die in einen fremden Pfad springt, gäbe eine Stufe von Roux erst
+ *    nach CFOP frei.
+ * 3. **Ein Pfad steht zusammenhängend.** `stagesOfPath` filtert und sortiert
+ *    nicht; die Reihenfolge des Bestands ist die Reihenfolge des Pfades.
+ *
+ * **Eine reine Funktion über eine hereingereichte Liste und kein Wurf im
+ * Modulrumpf.** So lässt sie sich gegen einen Prüfpfad laufen, den es im
+ * ausgelieferten Bestand nicht gibt, und ein Fehler am Bestand reißt nicht jede
+ * Prüfdatei mit, die dieses Modul lädt; Lehre 1 in Abschnitt 14.5 der
+ * Konventionen. `isLesson` wird hereingereicht, weil dieses Modul `catalog.js`
+ * sonst allein für diese Prüfung lesen müsste.
+ */
+export function pathProblems(stages, { isLesson, paths = BEKANNTE_PFADE } = {}) {
+  // **Ein Satz und kein Wurf**, seit 4T-0232, wie bei jeder Auskunft dieses
+  // Moduls über einen Bestand, den es nicht kennt.
+  if (typeof isLesson !== 'function')
+    return ['isLesson fehlt; ohne sie ist die Kette nicht zu prüfen'];
+  const probleme = [];
+  const vorige = new Map();
+  const abgeschlossen = new Set();
+  // Stufen mit unbekanntem Pfad. **Wer eine von ihnen voraussetzt, wird nicht
+  // ein zweites Mal gemeldet**, seit 4T-0232: Der Bruch ist einer, und ein
+  // Folgesatz über die Kette verdeckte, wo er sitzt.
+  const unbekannt = new Set();
+  for (const stage of stages) {
+    if (!paths.has(stage.path)) {
+      probleme.push(`${stage.key}: unbekannter Pfad «${stage.path}»`);
+      unbekannt.add(stage.key);
+      continue;
+    }
+    if (abgeschlossen.has(stage.path)) {
+      probleme.push(`${stage.key}: Pfad «${stage.path}» steht nicht zusammenhängend`);
+    }
+    const davor = vorige.get(stage.path) ?? null;
+    if (unbekannt.has(stage.requires)) {
+      // Der Folgefehler des gemeldeten Bruchs, siehe oben.
+    } else if (davor === null) {
+      if (!isLesson(stage.requires)) {
+        probleme.push(`${stage.key}: erste Stufe von «${stage.path}» setzt keine Lektion voraus`);
+      }
+    } else if (stage.requires !== davor) {
+      probleme.push(`${stage.key}: setzt «${stage.requires}» voraus statt «${davor}»`);
+    }
+    for (const pfad of vorige.keys()) if (pfad !== stage.path) abgeschlossen.add(pfad);
+    vorige.set(stage.path, stage.key);
+  }
+  return probleme;
 }
 
 /**
@@ -154,7 +410,10 @@ export function isStage(key) {
 export function viewsOf(key, edition = EDITIONS.REDUCED) {
   const stage = stageFor(key);
   if (stage === null) return [];
-  return stage.views[edition] ?? [];
+  // **Allein eigene Einträge**, seit 4T-0797: Die Fassung kann aus einer
+  // bearbeiteten Datei kommen, und `__proto__` kennt jedes Objekt. Das Programm
+  // öffnete sich mit einem solchen Stand nie wieder.
+  return Object.hasOwn(stage.views, edition) ? stage.views[edition] : [];
 }
 
 /**
@@ -190,6 +449,31 @@ export function casesOf(key, edition = EDITIONS.REDUCED) {
 }
 
 /**
+ * Die anderen Pfade, die einen Fall dieser Stufe in dieser Fassung führen.
+ *
+ * Seit 4T-0277, für die Rückfrage beim Zurücksetzen der Messwerte: Die
+ * Messwerte hängen an der Kennung des Falls, und ein geteilter Fall hat in
+ * jedem Pfad dieselben Zahlen. Wer sie bei ZZ zurücksetzt, setzt sie bei CFOP
+ * mit zurück, und die Rückfrage soll das sagen. In der Reihenfolge von `PATHS`;
+ * leer bei einer unbekannten Stufe.
+ */
+export function pathsSharingCases(key, edition = EDITIONS.REDUCED) {
+  const eigenerPfad = pathOf(key);
+  if (eigenerPfad === null) return [];
+  const eigene = casesOf(key, edition);
+  const teilend = new Set();
+  for (const stufe of STAGES) {
+    if (stufe.path === eigenerPfad) continue;
+    for (const fassung of Object.values(EDITIONS)) {
+      if ([...casesOf(stufe.key, fassung)].some((kennung) => eigene.has(kennung))) {
+        teilend.add(stufe.path);
+      }
+    }
+  }
+  return Object.values(PATHS).filter((weg) => teilend.has(weg));
+}
+
+/**
  * Hat diese Stufe überhaupt eine Fallmenge, gleich in welcher Fassung?
  *
  * **Ohne Fassung, und das ist keine Lücke.** Ob eine Stufe irgendwo Fälle führt,
@@ -203,7 +487,7 @@ export function casesOf(key, edition = EDITIONS.REDUCED) {
  * eine Stufe dürfe nicht mit der Fassung ihr Maß wechseln. Die Begründung gilt
  * unverändert; sie wird von `masteredByCoverage` gerade eingelöst, das an der
  * reduzierten Fassung hängt und damit an keiner Wahl des Anwenders. Beide
- * Auskünfte fallen bei drei der vier Stufen zusammen und bei der dritten nicht,
+ * Auskünfte fallen bei jeder Stufe zusammen außer bei der dritten von CFOP,
  * seit sie eine Fallsammlung allein im vollen Umfang trägt.
  */
 export function hasCases(key) {
@@ -276,7 +560,18 @@ export function anyEditionFilled(key) {
  */
 export function editionsOfStage(key) {
   if (!anyEditionFilled(key)) return [];
-  return BEKANNTE_FASSUNGEN.map((edition) => ({
+  // **Eine Fassung ohne Fall wird nur angeboten, wo die Stufe eine Denkweise
+  // ist**, seit 4T-0241. Bei der dritten Stufe von CFOP ist der geführte Weg ein
+  // Handgriff ohne Fallliste und eine echte Wahl. Bei der ersten von Roux gibt
+  // es den vollen Umfang noch nicht; eine Umschaltung dorthin zeigte eine leere
+  // Liste, genau das, was die Bruchmessung von 4T-0171 hier ausschließen ließ.
+  const angeboten = BEKANNTE_FASSUNGEN.filter(
+    (edition) => casesOf(key, edition).size > 0 || !masteredByCoverage(key),
+  );
+  // Mit einer einzigen Fassung gibt es nichts zu wählen, und die Antwort ist
+  // dieselbe wie bei keiner.
+  if (angeboten.length < 2) return [];
+  return angeboten.map((edition) => ({
     name: edition,
     anzahl: casesOf(key, edition).size,
   }));
@@ -300,10 +595,29 @@ export function requiredApplications(key) {
   return APPLICATIONS;
 }
 
-/** Erreicht dieser Zustand das Ziel der Stufe? */
-export function reachesGoal(key, state) {
+/**
+ * Erreicht dieser Zustand das Ziel der Stufe?
+ *
+ * **Mit Haltung seit 4T-0260.** Ein Ziel, das am Bild urteilt, bekommt sie als
+ * zweites Argument; ohne Angabe setzt es selbst die Haltung des Anfangs, wie
+ * `twoBlocksInView`, und die Ziele am Zustand übergehen sie. Eine eigene
+ * Vorgabe hier bräuchte eine Einbindung aus `moves.js`, die dieses Modul
+ * sonst nicht hat.
+ */
+export function reachesGoal(key, state, orientation) {
   const stage = stageFor(key);
-  return stage !== null && stage.goal(state);
+  return stage !== null && stage.goal(state, orientation);
+}
+
+/**
+ * Urteilt das Ziel dieser Stufe am Bild, so dass es auch bei gedrehtem Würfel
+ * gefragt werden darf?
+ *
+ * Bei allen anderen ruht die Prüfung, solange der Würfel nach M anders steht
+ * als zu Beginn, seit 4T-0258.
+ */
+export function goalSeesOrientation(key) {
+  return stageFor(key)?.seesOrientation === true;
 }
 
 /**
@@ -328,10 +642,22 @@ export function reachesGoal(key, state) {
  * **Die Fassung gehört seit 4T-0170 zum hereingereichten Stand** und steht
  * damit neben den gelungenen Fällen und dem Zähler. Sie gehört dorthin und
  * nicht zur Stufe, denn sie ist wie jene beiden eine Größe des Anwenders und
- * keine des Bestands. Wer im vollen Umfang arbeitet, gibt die nächste Stufe
- * damit nicht leichter frei, sondern schwerer, und das ist die Folge seiner
- * eigenen Wahl; Abschnitt 11.7 des Didaktik-Konzepts hält daran fest, dass der
- * Ausbau einen Deckungsstand zeigt und kein Freigabetor ist.
+ * keine des Bestands.
+ *
+ * **Beherrscht ist die Stufe, sobald die reduzierte oder die gewählte Fassung
+ * gedeckt ist**, seit 4T-0302. Bis dahin verlangte diese Stelle allein die
+ * gewählte, und der Kommentar nannte das «nicht leichter, sondern schwerer».
+ * Das widersprach Abschnitt 11.7 des Didaktik-Konzepts, auf den er sich berief:
+ * Dort gibt die reduzierte Fassung frei, und der Ausbau ist «ein Deckungsstand
+ * und kein Freigabetor». **Die Folge war sichtbar**, gefunden in der
+ * Gegenprüfung von 3E-0083: Wer auf den vollen Umfang wechselte, verlor eine
+ * schon freie nächste Stufe, obwohl der Text zur Wahl zusagt, dass der Wechsel
+ * keinen Fortschritt kostet.
+ *
+ * **Die gewählte Fassung bleibt als zweiter Weg**, denn wer allein im vollen
+ * Umfang übt, bekommt die Fälle der reduzierten nie aufgelegt, das Kippen der
+ * Kanten bei CFOP etwa; ohne ihn käme er nie weiter, obwohl er mehr kann, als die
+ * Freigabe verlangt. Eine Fassung ohne Fall deckt nichts.
  */
 export function stageMastered(
   key,
@@ -340,11 +666,14 @@ export function stageMastered(
   const stage = stageFor(key);
   if (stage === null) return false;
   if (!masteredByCoverage(key)) return applications >= APPLICATIONS;
-  const verlangt = casesOf(key, edition);
-  if (verlangt.size === 0) return false;
   const gelungen = cases ?? new Set();
-  for (const kennung of verlangt) {
-    if (!gelungen.has(kennung)) return false;
-  }
-  return true;
+  const gedeckt = (fassung) => {
+    const verlangt = casesOf(key, fassung);
+    if (verlangt.size === 0) return false;
+    for (const kennung of verlangt) {
+      if (!gelungen.has(kennung)) return false;
+    }
+    return true;
+  };
+  return gedeckt(EDITIONS.REDUCED) || gedeckt(edition);
 }

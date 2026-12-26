@@ -446,6 +446,30 @@ export function toOrientedFacelets(cube, orientation = SOLVED_ORIENTATION) {
   return facelets;
 }
 
+/**
+ * Ist der Würfel gelöst, gleich in welcher Haltung er steht?
+ *
+ * **Gefragt wird das Bild**, seit 4T-0252, nach AK8 von S-0055. Gelöst heißt:
+ * Jede Seite zeigt neunmal die Farbe ihrer Mitte. Die zweite Stufe von Roux
+ * urteilt selbst mit `cubeSolved` am Zustand, gleichwertig nach der Messung
+ * unten; gebraucht wird diese Funktion von den Übungslagen in `rouxSetup.js`.
+ *
+ * **Das Urteil fällt gleich aus wie `isSolved` am Zustand allein**, gemessen am
+ * 2026-11-21 in 4T-0258 über 200 000 Lagen aus allen 54 Zügen, darunter 8073
+ * gelöste in gedrehter Haltung, ohne eine Abweichung. Der Grund: Das Modell
+ * dreht bei einer Ganzdrehung den Bezugsrahmen und nicht die Steine, und ein
+ * gelöster Würfel ist in jedem Rahmen gelöst. **Bis dahin stand hier das
+ * Gegenteil**, «der Zustand allein ist dann nicht der gelöste», ungeprüft. Die
+ * Funktion bleibt, weil sie die Frage so stellt, wie die Stufe sie meint; für
+ * Teilziele wie die Blöcke gilt die Gleichheit nicht, siehe `twoBlocksInView`.
+ */
+export function isSolvedInAnyOrientation(cube, orientation = SOLVED_ORIENTATION) {
+  const facelets = toOrientedFacelets(cube, orientation);
+  return FACES.every((_, face) =>
+    facelets.slice(face * 9, face * 9 + 9).every((farbe) => farbe === facelets[face * 9 + 4]),
+  );
+}
+
 function applyPieceRotation(cube, t) {
   const next = { cp: new Array(8), co: new Array(8), ep: new Array(12), eo: new Array(12) };
   for (let i = 0; i < 8; i++) {

@@ -18,7 +18,8 @@
 // zweites Mal auszurechnen wäre der kurze Weg zu zwei Wahrheiten über die
 // Feldordnung.
 
-import { FELDER, netzStelle, NETZ_ANORDNUNG, hervorhebung, felderDesSteins } from './geometrie.js';
+import { giltNochDemAlten, uebergib } from './fokus.js';
+import { FELDER, netzStelle, hervorhebung, felderDesSteins } from './geometrie.js';
 
 /** Die Ausdehnung des Netzes in Feldchen, aus der Kreuzform aus drei mal vier Kacheln. */
 const ZEILEN = 9;
@@ -37,20 +38,6 @@ export function erzeugeNetz(dokument) {
   const knoten = dokument.createElement('div');
   knoten.className = 'netz';
 
-  // Die Beschriftung jeder Seite. Ohne sie ist die Zuordnung zur räumlichen
-  // Ansicht Ratesache, und das Netz taugt nicht zum Abgleichen.
-  for (const [seite, [zeile, spalte]] of Object.entries(NETZ_ANORDNUNG)) {
-    const marke = dokument.createElement('div');
-    marke.className = 'netz-marke notation';
-    marke.textContent = seite;
-    // Die Marke überspannt ihre ganze Kachel und sitzt in deren linker oberer
-    // Ecke. Eine eigene Zeile je Kachel machte das Netz um ein Drittel höher,
-    // ohne mehr zu sagen.
-    marke.style.gridRow = `${zeile * 3 + 1} / span 3`;
-    marke.style.gridColumn = `${spalte * 3 + 1} / span 3`;
-    knoten.append(marke);
-  }
-
   const flaechen = new Map();
   /** Die Feldnummer je Stelle im Raster, als «zeile,spalte». Für die Pfeiltasten. */
   const anStelle = new Map();
@@ -63,6 +50,16 @@ export function erzeugeNetz(dokument) {
     // Das Gitter zählt ab eins.
     kachel.style.gridRow = String(stelle.zeile + 1);
     kachel.style.gridColumn = String(stelle.spalte + 1);
+    // Die Beschriftung jeder Seite. Ohne sie ist die Zuordnung zur räumlichen
+    // Ansicht Ratesache, und das Netz taugt nicht zum Abgleichen. **Sie sitzt
+    // auf der Mitte**, seit 4T-0875: Bis dahin stand sie an der Ecke ihrer
+    // Seite, bei F und D auf den Feldern der Nachbarn und kaum zu lesen.
+    if (stelle.zeile % 3 === 1 && stelle.spalte % 3 === 1) {
+      const marke = dokument.createElement('span');
+      marke.className = 'netz-marke notation';
+      marke.textContent = stelle.seite;
+      kachel.append(marke);
+    }
     knoten.append(kachel);
     flaechen.set(feld.nummer, kachel);
     anStelle.set(`${stelle.zeile},${stelle.spalte}`, feld.nummer);
@@ -137,7 +134,8 @@ export function erzeugeNetz(dokument) {
 
   knoten.addEventListener('keydown', (ereignis) => {
     if (!bedienbar) return;
-    const richtung = RICHTUNGEN[ereignis.key];
+    // Mit Umschalt drehen die Pfeiltasten den Blick auf den Würfel, 4T-0796.
+    const richtung = ereignis.shiftKey ? undefined : RICHTUNGEN[ereignis.key];
     if (richtung !== undefined) {
       const ziel = nachbar(stelle, richtung);
       if (ziel === null) return;
@@ -147,6 +145,8 @@ export function erzeugeNetz(dokument) {
     }
     if (ereignis.key === ' ' || ereignis.key === 'Enter') {
       ereignis.preventDefault();
+      // Wer «Zustand eingeben» hält oder zweimal drückt, meinte kein Feld, 4T-0805.
+      if (ereignis.repeat || giltNochDemAlten(flaechen.get(stelle))) return;
       druecke(stelle);
     }
   });
@@ -175,6 +175,9 @@ export function erzeugeNetz(dokument) {
           else kachel.removeAttribute('aria-disabled');
         } else {
           kachel.removeAttribute('role');
+          // Der Name nennt die eingegebene Farbe, und das Netz zeigt danach
+          // wieder den Übungswürfel.
+          kachel.removeAttribute('aria-label');
           kachel.removeAttribute('aria-disabled');
           kachel.removeAttribute('tabindex');
         }
@@ -190,7 +193,7 @@ export function erzeugeNetz(dokument) {
 
     /** Setzt den Fokus auf die aktuelle Stelle. Für den Beginn einer Eingabe. */
     fasseFokus() {
-      if (bedienbar) flaechen.get(stelle).focus();
+      if (bedienbar) uebergib(flaechen.get(stelle), {});
     },
 
     /** Die Beschriftung eines Feldes, hereingereicht statt hier formuliert. */

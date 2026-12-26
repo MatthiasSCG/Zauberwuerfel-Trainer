@@ -25,7 +25,7 @@
 // ## Zwei Bestände, und je Stufe eine zweite Menge
 //
 // Seit 4T-0118 kennt dieses Modul beide Bestände, die zehn Lektionen aus
-// `catalog.js` und die vier Stufen aus `stages.js`. Ein Bezeichner gehört
+// `catalog.js` und die Stufen aus `stages.js`. Ein Bezeichner gehört
 // immer nur einem von beiden; `isStage` entscheidet, wer gefragt wird.
 //
 // **Für eine Stufe mit Fallmenge zählt nicht die Zahl, sondern die Deckung.**
@@ -51,7 +51,7 @@
 //
 // **Jede Auskunft nach außen bleibt dagegen in ihrem Bestand.** `overview` und
 // `resume` führen die zehn Lektionen, `stageOverview` und `stageResume` die
-// vier Stufen; `unlocked` aus `zaehle`, `affects` aus `skip` und die zuletzt
+// Stufen eines Pfades; `unlocked` aus `zaehle`, `affects` aus `skip` und die zuletzt
 // bearbeitete Stelle nennen nie etwas aus dem anderen Bestand.
 //
 // **Der Grund ist gemessen und nicht erwogen.** Die Oberfläche löst jeden
@@ -74,11 +74,15 @@ import {
   requiredApplications,
 } from './catalog.js';
 import {
+  PATHS,
   STAGES,
   casesOf,
+  editionsOfStage,
   hasCases,
   isStage,
   masteredByCoverage,
+  pathOf,
+  stagesOfPath,
   reachesGoal as stageReachesGoal,
   requiredApplications as stageApplications,
   stageFor,
@@ -97,6 +101,7 @@ import { EDITIONS } from './cases.js';
 // Beide gehören zu `lessons`, und `exercise.js` kennt dieses Modul nicht, es
 // entsteht also kein Kreis.
 import { EXERCISE_MODES } from './exercise.js';
+import { EDGE_AXES } from './kantenUebung.js';
 
 /**
  * Gründe, aus denen eine gemeldete Anwendung oder ein Fall nicht zählt.
@@ -129,6 +134,9 @@ export const REJECTED = {
   // dieselbe Trennung führen `NO_CASES` und `NOT_CHECKABLE` bereits.
   UNKNOWN_EDITION: 'unknownEdition',
   EMPTY_EDITION: 'emptyEdition',
+  // **Ein Pfad ohne Stufen, seit 4T-0231**, ob unbekannt oder noch leer. Für
+  // die Wahl ist beides dasselbe: Es gäbe dort nichts zu lernen.
+  UNKNOWN_PATH: 'unknownPath',
 };
 
 const MODE_VALUES = new Set(Object.values(EXERCISE_MODES));
@@ -144,10 +152,18 @@ const leererFortschritt = () => ({
   // in der reduzierten; ein Gerüst aus Vorgabewerten wäre eine Ablage von
   // Leerstellen, und dieselbe Zurückhaltung übt `applications` beim Zähler null.
   editions: new Map(),
+  // Der zuletzt gewählte Pfad, seit 4T-0231. CFOP ist die Vorgabe und wird
+  // nicht abgelegt, aus demselben Grund wie die reduzierte Fassung darüber.
+  path: PATHS.CFOP,
   // Je Übungsform eine Tabelle von der Fallkennung auf Versuche und
   // Fehlversuche. Zwei Ebenen und nicht eine: Die gewichtete Ziehung arbeitet
   // je Übungsform und bekommt damit genau eine Tabelle.
   metrics: new Map(),
+  // Das Erkennen schlechter Kanten, seit 4T-0309: je Achse Versuche und
+  // Fehlversuche, AK5 von S-0069. **Ein eigenes Feld und nicht eine Zeile der
+  // Messwerte**: Jene stehen je Fall und Übungsform, und eine Achse ist keines
+  // von beiden; eine Kunstkennung dort fiele in jede Rechnung über Fälle.
+  edgeTasks: new Map(),
 });
 
 /** Eine ganze Zahl von null aufwärts, oder null bei allem anderen. */
@@ -206,8 +222,8 @@ const verlangteAnwendungen = (key) =>
  * fremden Bezeichner mit `false`; gefragt wird trotzdem gezielt, damit ein
  * Tippfehler nicht in der einen Antwort untergeht.
  */
-const erreichtZiel = (key, state) =>
-  isStage(key) ? stageReachesGoal(key, state) : reachesGoal(key, state);
+const erreichtZiel = (key, state, orientation) =>
+  isStage(key) ? stageReachesGoal(key, state, orientation) : reachesGoal(key, state);
 
 /**
  * Die Stelle, die unmittelbar auf dieser aufbaut, oder `null`.
@@ -230,8 +246,10 @@ function naechsteNach(key) {
  * Information ist: Der Hinweis beim Überspringen sagt, was der Anwender sich
  * verbaut, und er löste bis dahin jeden Eintrag als `lektion.<kennung>.titel`
  * auf. Seit der Übergang eine eigene Anzeige hat, kennt sie beide Zweige des
- * Sprachbaums, und `skip('solveAlone')` nennt endlich die vier Stufen, die
- * tatsächlich darauf aufbauen; bis dahin nannte es nichts.
+ * Sprachbaums, und `skip('solveAlone')` nennt endlich die Stufen, die
+ * tatsächlich darauf aufbauen; bis dahin nannte es nichts. Seit 4T-0241 sind
+ * das die vier von CFOP und die erste von Roux; welche davon die Anzeige nennt,
+ * entscheidet sie.
  *
  * Die Bauart ist die von `dependentsOf` in `catalog.js`: die Kette über
  * `requires` und nicht über die Position, damit die Antwort auch nach einer
@@ -348,6 +366,16 @@ export function readProgress(roh) {
     }
   }
 
+  // Das Erkennen schlechter Kanten, seit 4T-0309. **Die Achse wird geprüft**,
+  // wie die Übungsform darüber: Es gibt genau zwei, und eine dritte wäre ein
+  // Fehler des Programms.
+  if (roh.kanten !== null && typeof roh.kanten === 'object') {
+    for (const achse of Object.values(EDGE_AXES)) {
+      const messwert = liesMesswert(roh.kanten[achse]);
+      if (messwert !== null) stand.edgeTasks.set(achse, messwert);
+    }
+  }
+
   // Ein dritter Widerspruch, seit 4T-0127: eine Stufe, deren Freigabe die
   // Deckung misst, unter den abgeschlossenen. Der Eintrag behauptete dort
   // etwas, das nie geprüft wurde. Er wird entfernt, und zwar **vor** der
@@ -386,6 +414,13 @@ export function readProgress(roh) {
   const zuletzt = roh.zuletzt;
   stand.last =
     typeof zuletzt === 'string' && (isLesson(zuletzt) || isStage(zuletzt)) ? zuletzt : null;
+
+  // Der gewählte Pfad, seit 4T-0231. **Gefiltert wie die Fassung und nicht
+  // behalten wie eine Fallkennung**: Ein Pfad ohne Stufen ist keine Leistung des
+  // Anwenders, sondern eine Angabe, mit der die Anzeige arbeiten müsste, und er
+  // fällt auf CFOP zurück, ohne den übrigen Stand anzufassen. Ein Stand aus
+  // Release 1 oder 2 trägt das Feld nicht und öffnet damit bei CFOP.
+  if (typeof roh.pfad === 'string' && stagesOfPath(roh.pfad).length > 0) stand.path = roh.pfad;
   return stand;
 }
 
@@ -417,6 +452,12 @@ export function writeProgress(stand) {
     }
     if (Object.keys(eintraege).length > 0) messwerte[mode] = eintraege;
   }
+  // Das Erkennen schlechter Kanten, seit 4T-0309, und **nur wenn geübt**: Ein
+  // Stand ohne diese Übung sieht damit aus wie vor 4T-0309.
+  const kanten = {};
+  for (const [achse, { versuche, fehler }] of stand.edgeTasks) {
+    if (versuche > 0) kanten[achse] = { versuche, fehler };
+  }
   return {
     abgeschlossen: [...stand.completed],
     uebersprungen: [...stand.skipped],
@@ -425,6 +466,11 @@ export function writeProgress(stand) {
     faelle,
     fassungen,
     messwerte,
+    // Nur wenn er von der Vorgabe abweicht, wie die Fassungen darüber; seit
+    // 4T-0231. Ein Stand, der CFOP wählt, sieht damit aus wie einer aus
+    // Release 2, und das ist er auch.
+    ...(stand.path !== PATHS.CFOP ? { pfad: stand.path } : {}),
+    ...(Object.keys(kanten).length > 0 ? { kanten } : {}),
   };
 }
 
@@ -492,11 +538,70 @@ export function createPath({ load = null, save = null } = {}) {
    */
   const editionOf = (key) => stand.editions.get(key) ?? EDITIONS.REDUCED;
 
+  /**
+   * Die gelungenen Kennungen über alle Stufen, seit 4T-0228.
+   *
+   * **Angerechnet wird der Fall und nicht die Stufe.** Eine Kennung lautet
+   * `Blick/Fall` und ist genau dann gleich, wenn Bild und Fall gleich sind; ein
+   * Fall, den ZZ unverändert von CFOP nimmt, ist bei beiden gedeckt, sobald er
+   * bei einem gelungen ist. Roux bekommt eigene Blicke und damit eigene
+   * Kennungen, und dort rechnet sich nichts an; S-0053 AK5.
+   *
+   * **Abgelegt bleibt jede Kennung bei der Stufe, an der sie gelungen ist.**
+   * Damit ist sie einmal gehalten, und woher eine Anrechnung kommt, steht im
+   * Stand; S-0066 AK3.
+   *
+   * **Am Bestand, den das Programm selbst schreibt, ändert die Vereinigung bei
+   * CFOP nichts**, denn seine Stufen teilen keinen Blick, und `recordCase` wie
+   * `beginAttempt` nehmen nur Kennungen der eigenen Stufe an. **Eine von Hand
+   * bearbeitete Datei kann das anders halten**, denn `readProgress` behält jede
+   * Kennung unter jeder bekannten Stufe: Führt sie Kennungen der ersten Stufe
+   * unter der zweiten, gibt sie die erste jetzt frei, wo sie vorher offen blieb.
+   * Das ist gewollt und genau die Anrechnung, die S-0053 zusagt; festgestellt
+   * bei der Gegenprüfung in 4T-0232.
+   */
+  const alleGelungenen = () => {
+    const alle = new Set();
+    for (const menge of stand.cases.values()) for (const kennung of menge) alle.add(kennung);
+    return alle;
+  };
+
   const coverageOf = (key) => {
     const verlangt = casesOf(key, editionOf(key));
-    const gelungen = stand.cases.get(key) ?? new Set();
+    const gelungen = alleGelungenen();
     const missing = [...verlangt].filter((kennung) => !gelungen.has(kennung));
     return { done: verlangt.size - missing.length, required: verlangt.size, missing };
+  };
+
+  /**
+   * Die Fälle dieser Stufe, die in einem anderen Weg gelungen sind, seit 4T-0274.
+   *
+   * Eine Abbildung von der Kennung auf den Pfad, in dem sie gelungen ist;
+   * S-0053 AK6. **Gelesen wird, wo die Kennung abgelegt ist**, und das ist die
+   * Stufe, an der sie zuerst gelang, denn `nimmFallAuf` legt sie kein zweites
+   * Mal ab. Damit sagt der Stand selbst, woher eine Anrechnung kommt, wie es
+   * `alleGelungenen` zusagt.
+   *
+   * **Was im eigenen Pfad abgelegt ist, gilt als eigen**, auch wenn eine von
+   * Hand bearbeitete Datei dieselbe Kennung zusätzlich unter einem anderen
+   * führt. Eine Stufe eines unbekannten Pfades rechnet nichts an.
+   */
+  const creditedOf = (key) => {
+    const eigenerPfad = pathOf(key);
+    const verlangt = casesOf(key, editionOf(key));
+    const eigen = new Set();
+    const angerechnet = new Map();
+    for (const [stufe, menge] of stand.cases) {
+      const pfadDerStufe = pathOf(stufe);
+      if (pfadDerStufe === null) continue;
+      for (const kennung of menge) {
+        if (!verlangt.has(kennung)) continue;
+        if (pfadDerStufe === eigenerPfad) eigen.add(kennung);
+        else if (!angerechnet.has(kennung)) angerechnet.set(kennung, pfadDerStufe);
+      }
+    }
+    for (const kennung of eigen) angerechnet.delete(kennung);
+    return angerechnet;
   };
 
   /**
@@ -508,7 +613,7 @@ export function createPath({ load = null, save = null } = {}) {
    */
   const isStageMastered = (key) =>
     stageMastered(key, {
-      cases: stand.cases.get(key) ?? null,
+      cases: alleGelungenen(),
       applications: applicationsOf(key),
       edition: editionOf(key),
     });
@@ -533,6 +638,10 @@ export function createPath({ load = null, save = null } = {}) {
    * jedem gelösten Fall anfassen.
    */
   const nimmFallAuf = (key, kennung) => {
+    // **Schon irgendwo gelungen, also nicht noch einmal abgelegt**, seit
+    // 4T-0228. Der Fall ist dann über `alleGelungenen` bereits angerechnet, und
+    // ein zweiter Eintrag führte ihn zweimal und verwischte, wo er gelungen ist.
+    if (alleGelungenen().has(kennung)) return false;
     const gelungen = stand.cases.get(key);
     if (gelungen === undefined) {
       stand.cases.set(key, new Set([kennung]));
@@ -638,8 +747,27 @@ export function createPath({ load = null, save = null } = {}) {
     isSkipped,
     applicationsOf,
     coverageOf,
+    creditedOf,
     isStageMastered,
     editionOf,
+
+    /** Der zuletzt gewählte Pfad, seit 4T-0231; ohne Wahl CFOP. */
+    chosenPath: () => stand.path,
+
+    /**
+     * Wählt einen Pfad und sichert, seit 4T-0231.
+     *
+     * Abgewiesen wird ein Pfad ohne Stufen, und das schließt einen unbekannten
+     * ein. **Der Stand der Stufen bleibt dabei unberührt**: Die Wahl sagt, wo
+     * der Anwender gerade lernt, und nicht, was er kann.
+     */
+    choosePath: (path) => {
+      if (stagesOfPath(path).length === 0) return { ok: false, reason: REJECTED.UNKNOWN_PATH };
+      if (stand.path === path) return { ok: true, reason: null, changed: false };
+      stand.path = path;
+      sichere();
+      return { ok: true, reason: null, changed: true };
+    },
 
     /**
      * Setzt die Fassung, in der eine Stufe geübt wird, 4T-0170.
@@ -648,7 +776,7 @@ export function createPath({ load = null, save = null } = {}) {
      * entschieden vom Product Owner am 2026-09-04. Sie gehört zu einer
      * einzelnen Stufe und nicht zur Person, und die Bedienung dafür sitzt aus
      * demselben Grund beim Lernstoff. Denselben Weg hat am 2026-09-02 die Wahl
-     * zwischen den beiden Wegen der Zeitnahme genommen.
+     * zwischen den beiden Messarten der Zeitnahme genommen.
      *
      * **Drei Gründe werden getrennt abgewiesen.** Keine Stufe, eine Stufe ohne
      * Fallmenge, und eine Fassung, die es nicht gibt oder die bei dieser Stufe
@@ -672,6 +800,7 @@ export function createPath({ load = null, save = null } = {}) {
      * es in der geltenden Fassung nicht gibt, wäre eine Aussage über nichts.
      * Dieselbe Haltung wie bei `abort` und bei `reload`.
      */
+
     setEdition: (key, edition) => {
       if (!isStage(key)) return { ok: false, reason: REJECTED.UNKNOWN };
       if (!hasCases(key)) return { ok: false, reason: REJECTED.NO_CASES };
@@ -685,10 +814,23 @@ export function createPath({ load = null, save = null } = {}) {
       if (casesOf(key, edition).size === 0 && viewsOf(key, edition).length > 0) {
         return { ok: false, reason: REJECTED.EMPTY_EDITION };
       }
+      // **Und angenommen wird allein, was `editionsOfStage` anbietet**, seit
+      // 4T-0243 nach der Gegenprüfung von 3E-0075. Die erste Stufe von Roux
+      // führt im vollen Umfang keinen Blick und galt der Zeile darüber damit als
+      // Denkweise; gewählt, verlangte die Deckung danach null Fälle, und die
+      // Stufe wurde nie beherrscht. Eine Stufe ohne Wahl kennt allein die
+      // Vorgabe.
+      const angeboten = editionsOfStage(key).map(({ name }) => name);
+      const erlaubt = angeboten.length > 0 ? angeboten : [EDITIONS.REDUCED];
+      if (!erlaubt.includes(edition)) return { ok: false, reason: REJECTED.EMPTY_EDITION };
       if (editionOf(key) === edition) return { ok: true, reason: null, changed: false };
       if (edition === EDITIONS.REDUCED) stand.editions.delete(key);
       else stand.editions.set(key, edition);
-      attempt = null;
+      // **Allein eine Aufgabe dieser Stufe endet**, seit 4T-0544: Nur ihr Fall
+      // kann in der neuen Fassung fehlen. Die Verdrahtung hielt eine Aufgabe
+      // einer anderen Stufe weiter angezeigt, deren Antworten danach nichts
+      // mehr buchten.
+      if (attempt?.key === key) attempt = null;
       sichere();
       return { ok: true, reason: null, changed: true };
     },
@@ -798,6 +940,30 @@ export function createPath({ load = null, save = null } = {}) {
     runningAttempt: () => attempt,
 
     /**
+     * Bucht ein Urteil der Übung zum Erkennen schlechter Kanten, 4T-0309.
+     *
+     * **Der Versuch zählt immer, der Fehler nur bei `false`**, wie bei
+     * `recordAttempt`. Eine unbekannte Achse wird abgewiesen und fasst den
+     * Speicher nicht an.
+     */
+    recordEdgeTask: (achse, richtig) => {
+      if (!Object.values(EDGE_AXES).includes(achse)) {
+        return { counted: false, reason: REJECTED.UNKNOWN, versuche: 0, fehler: 0 };
+      }
+      const bisher = stand.edgeTasks.get(achse) ?? { versuche: 0, fehler: 0 };
+      const jetzt = {
+        versuche: bisher.versuche + 1,
+        fehler: bisher.fehler + (richtig === true ? 0 : 1),
+      };
+      stand.edgeTasks.set(achse, jetzt);
+      sichere();
+      return { counted: true, reason: null, ...jetzt };
+    },
+
+    /** Versuche und Fehlversuche der Übung zu einer Achse, 4T-0309. */
+    edgeTaskStats: (achse) => ({ ...(stand.edgeTasks.get(achse) ?? { versuche: 0, fehler: 0 }) }),
+
+    /**
      * Setzt die Messwerte einer Stufe zurück, 4T-0144.
      *
      * **Eine Stufe und nicht alles**, entschieden vom Product Owner am
@@ -888,7 +1054,7 @@ export function createPath({ load = null, save = null } = {}) {
       })),
 
     /**
-     * Die vier Stufen mit ihrem Stand, in der Reihenfolge aus `STAGES`.
+     * Die Stufen eines Pfades mit ihrem Stand, in der Reihenfolge aus `STAGES`.
      *
      * Dieselben Felder wie oben, ohne `practice`: Jede Stufe ist am Würfel
      * prüfbar, und woran sie geübt wird, sagt die Lage und nicht der Bestand.
@@ -898,8 +1064,11 @@ export function createPath({ load = null, save = null } = {}) {
      * abgeschlossener Bezeichner; wer hier `isCompleted` fragte, zeigte eine
      * vollständig gedeckte Stufe als offen.
      */
-    stageOverview: () =>
-      STAGES.map((stage) => ({
+    // **Je Pfad, seit 4T-0227**, mit CFOP als Vorgabe. Ohne Angabe antwortet
+    // die Auskunft deshalb wie vor dem Umbau; ein unbekannter Pfad liefert eine
+    // leere Liste und wirft nicht, wie `stagesOfPath`.
+    stageOverview: (path = PATHS.CFOP) =>
+      stagesOfPath(path).map((stage) => ({
         number: stage.number,
         key: stage.key,
         unlocked: isUnlocked(stage.key),
@@ -908,6 +1077,21 @@ export function createPath({ load = null, save = null } = {}) {
         applications: applicationsOf(stage.key),
         required: verlangteAnwendungen(stage.key),
       })),
+
+    /**
+     * Ist jede Stufe des Pfades beherrscht, zu dem diese Stufe gehört?
+     *
+     * Seit 4T-0227, für die Meldung, der Weg sei fertig. **Die Rechnung stand
+     * zuerst in der Verdrahtung**, als `every` über die Übersicht, und dort ließ
+     * ein Bruch keine einzige Prüfung fallen; Lehre 23 in Abschnitt 14.5 der
+     * Konventionen fragt dann zuerst nach dem Ort. **Ein unbekannter Bezeichner
+     * ist nicht fertig**, und darin liegt der Grund für die eigene Auskunft:
+     * Eine leere Übersicht bestünde `every`.
+     */
+    pathCompleteFor: (key) => {
+      const stufen = stagesOfPath(pathOf(key));
+      return stufen.length > 0 && stufen.every((stage) => istFertig(stage.key));
+    },
 
     /**
      * Wo weiterzumachen ist.
@@ -926,7 +1110,7 @@ export function createPath({ load = null, save = null } = {}) {
     /**
      * Wo im Übergang weiterzumachen ist.
      *
-     * Die Entsprechung zu `resume` für die vier Stufen, und aus demselben Grund
+     * Die Entsprechung zu `resume` für die Stufen eines Pfades, und aus demselben Grund
      * eine zweite Auskunft statt einer Erweiterung: **Sobald die zuletzt
      * bearbeitete Stelle eine Stufe sein darf, lieferte ein gemeinsames
      * `resume` sie an die Lektionsanzeige**, und die bekäme einen Bezeichner,
@@ -934,10 +1118,16 @@ export function createPath({ load = null, save = null } = {}) {
      * deshalb nur über ihren eigenen Bestand, und welche die Oberfläche fragt,
      * entscheidet 4T-0121.
      */
-    stageResume: () => {
-      if (isStage(stand.last)) return { key: stand.last, stored: true };
-      const offen = STAGES.find((stage) => !istFertig(stage.key) && isUnlocked(stage.key));
-      return { key: offen ? offen.key : STAGES[0].key, stored: false };
+    // **Je Pfad, seit 4T-0227.** Fortgesetzt wird nur im eigenen Pfad: Wer
+    // zuletzt eine Stufe von Roux bearbeitet hat und nach CFOP fragt, bekommt
+    // den Vorschlag für CFOP und nicht die Stufe von Roux. Ein unbekannter Pfad
+    // hat keine Stelle und bekommt `null`.
+    stageResume: (path = PATHS.CFOP) => {
+      const stufen = stagesOfPath(path);
+      if (stufen.length === 0) return { key: null, stored: false };
+      if (pathOf(stand.last) === path) return { key: stand.last, stored: true };
+      const offen = stufen.find((stage) => !istFertig(stage.key) && isUnlocked(stage.key));
+      return { key: offen ? offen.key : stufen[0].key, stored: false };
     },
 
     /**
@@ -967,8 +1157,9 @@ export function createPath({ load = null, save = null } = {}) {
      * Beendet die laufende Übung, ohne zu zählen.
      *
      * **Gebraucht wird das, sobald der Würfel von außen gesetzt wird**, etwa
-     * über «Gelöster Würfel», eine Verwürfelung oder das Ende einer
-     * Wiedergabe. Ohne diesen Weg bliebe die Übung auf einer Lage stehen, die
+     * über «Gelöster Würfel», eine Verwürfelung oder das Ende einer Lösung;
+     * das Ende einer Vorführung setzt seit 4T-0544 nichts. Ohne diesen Weg
+     * bliebe die Übung auf einer Lage stehen, die
      * es nicht mehr gibt, und ein gesetzter gelöster Würfel erfüllte beim
      * nächsten Zug jedes Ziel des Pfades. Die Prüfung am Würfel wäre damit
      * umgangen, und der Fortschritt behauptete etwas, das niemand geübt hat.
@@ -1006,13 +1197,15 @@ export function createPath({ load = null, save = null } = {}) {
      * jenem Tag: Von 1027 Prüfungen fielen sechzehn, darunter «die vierte Stufe
      * folgt auf die dritte».
      */
-    check: (key, state) => {
+    // **Die Haltung geht bis zum Ziel**, seit 4T-0260: Ein Ziel, das am Bild
+    // urteilt, braucht sie; die übrigen übergehen sie.
+    check: (key, state, orientation) => {
       if (!isLesson(key) && !isStage(key)) return abgelehnt(key, REJECTED.UNKNOWN);
       if (masteredByCoverage(key)) return abgelehnt(key, REJECTED.COVERAGE);
       if (isLesson(key) && !isCheckable(key)) return abgelehnt(key, REJECTED.NOT_CHECKABLE);
       if (!isUnlocked(key)) return abgelehnt(key, REJECTED.LOCKED);
       if (running !== key) return abgelehnt(key, REJECTED.NOT_RUNNING);
-      if (!erreichtZiel(key, state)) return abgelehnt(key, REJECTED.GOAL_MISSED);
+      if (!erreichtZiel(key, state, orientation)) return abgelehnt(key, REJECTED.GOAL_MISSED);
       return zaehle(key);
     },
 
@@ -1056,7 +1249,13 @@ export function createPath({ load = null, save = null } = {}) {
       stand.skipped.add(key);
       const naechste = naechsteNach(key);
       if (naechste !== null) stand.last = naechste;
-      running = null;
+      // **Beendet wird allein die Übung an dieser Stelle**, seit 4T-0544 nach
+      // der zwanzigsten Prüfrunde, und aus dem Grund, den `skipTo` seit 4T-0207
+      // nennt: Eine Übung an einer anderen freien Stelle bleibt frei und hat mit
+      // dem Überspringen nichts zu tun. Wer eine Stufe übersprang, beendete
+      // vorher eine Lektionsübung, deren Bereich weiter «Die Übungslage steht»
+      // sagte, während das Lösen still nicht mehr zählte.
+      if (running === key) running = null;
       sichere();
       return { ok: true, reason: null, affects: abhaengigeVon(key) };
     },
@@ -1134,7 +1333,14 @@ export function createPath({ load = null, save = null } = {}) {
       // statt sechs.
       stand.editions.clear();
       stand.metrics.clear();
+      // Das Erkennen schlechter Kanten geht mit, seit 4T-0309: Es ist geübt
+      // worden wie die Fälle, und wer löscht, fängt von vorn an.
+      stand.edgeTasks.clear();
       stand.last = null;
+      // **Der gewählte Pfad geht mit, seit 4T-0233**, aus dem Grund der Fassung
+      // darüber: Wer löscht, fängt von vorn an, und CFOP ist der Anfang. S-0066
+      // AK8 verlangt dazu, dass die Rückfrage alle Wege nennt.
+      stand.path = PATHS.CFOP;
       running = null;
       attempt = null;
       sichere();
@@ -1161,6 +1367,31 @@ export function createPath({ load = null, save = null } = {}) {
       stand = readProgress(load ? load() : null);
       running = null;
       attempt = null;
+    },
+
+    /**
+     * Übernimmt den Stand, den ein anderes Fenster abgelegt hat, 4T-0789.
+     *
+     * **Was gelernt ist, kommt von dort; wo man gerade steht, bleibt hier.** Der
+     * gewählte Weg, die zuletzt bearbeitete Stelle und die laufende Übung oder
+     * Aufgabe gehören zu diesem Fenster, und das andere darf sie nicht mitten in
+     * der Arbeit wegnehmen. Dazu zählt der Umfang der Stufe, an der hier etwas
+     * läuft, denn ein anderer führt den gestellten Fall womöglich nicht.
+     *
+     * Gesichert wird nicht, aus demselben Grund wie bei `reload`.
+     */
+    adopt: () => {
+      const eigen = stand;
+      stand = readProgress(load ? load() : null);
+      stand.path = eigen.path;
+      // Ist die eigene Stelle dort nicht mehr frei, etwa nach «Fortschritt
+      // löschen», gilt die von drüben.
+      if (eigen.last !== null && isUnlocked(eigen.last)) stand.last = eigen.last;
+      for (const key of [running, attempt?.key]) {
+        if (!isStage(key)) continue;
+        if (eigen.editions.has(key)) stand.editions.set(key, eigen.editions.get(key));
+        else stand.editions.delete(key);
+      }
     },
 
     /** Der Fortschritt in der Form, die abgelegt wird. Für Sicherung und Prüfung. */

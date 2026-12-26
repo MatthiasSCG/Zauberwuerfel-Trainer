@@ -38,6 +38,10 @@
      --gold-gesperrt für den Grund des gemeinsamen Anteils. */
   --text-gesperrt: #8f8570;
 
+  /* Der Buchstabe im flachen Netz auf dem Orange der alternativen Palette,
+     4T-0875. --text bleibt dort mit 4,07 unter dem Maß für Text. */
+  --text-netz: #ffffff;
+
   --erfolg: #7fc97f;
   --warnung: #e8b45a;
   --fehler: #e8776a;
@@ -204,6 +208,16 @@
   --auge-b: var(--text);
 }
 
+/* Auf einem Telefon wachsen die Ränder der Bereiche nicht mit der Schrift, seit
+   4T-0786. Bei «Sehr groß» gingen dort 126 von 360 Punkten an vier Ränder, und
+   was sich nach dem Innenraum richtet, wurde kleiner statt größer: die Knöpfe
+   der Steuerung und die Felder des Netzes. */
+@media (max-width: 30rem) {
+  :root {
+    --abstand-3: min(1.5rem, 24px);
+  }
+}
+
 /* Vier Stufen der Schriftgröße. Alles Weitere ist in rem davon abgeleitet
    und wächst mit, auch die Abstände und damit die Bedienelemente. */
 [data-schriftgroesse='klein'] {
@@ -228,6 +242,10 @@
 
 html {
   font-size: var(--schrift-grund);
+  /* Platz für den Fokusrahmen, seit 4T-0774: Was die Tastatur anspringt, rollt
+     der Browser sonst genau an die Kante des Fensters, und die abschneidende
+     Seite des Rahmens fehlt. */
+  scroll-padding-block: 8px;
 }
 
 body {
@@ -236,6 +254,10 @@ body {
   color: var(--text);
   font-family: var(--schrift);
   line-height: var(--zeilenhoehe);
+  /* Ein Wort, das allein breiter ist als seine Zeile, bricht, seit 4T-0778;
+     jedes andere bleibt, wie es ist. Nötig wird das bei 400 Prozent
+     Vergrößerung mit großer Schrift und weiten Abständen. */
+  overflow-wrap: break-word;
 }
 
 /* **Über einer Überschrift steht mehr Luft als unter ihr**, zwei zu eins,
@@ -295,8 +317,18 @@ p:last-child {
    verboten: Versalien nehmen dem Wort seinen Umriss, und daran erkennt das
    Auge ein Wort, ohne es zu buchstabieren. Auf Länge kostet das Tempo. */
 
+/* **Höchstens 7 vw**, seit 4T-0351: Bei «Sehr groß» und 390 px war das erste
+   Wort des Titels um 101 px breiter als das Fenster, und die Seite ließ sich
+   waagerecht schieben. Bei normaler Schrift passt es dort mit 1,75 rem knapp;
+   7 vw liegen bei 390 px darunter und breit weit darüber, wo also alles bleibt,
+   wie es war.
+
+   **Seit 4T-0782 höchstens 6 vw, und er bricht allein nach seinem Strich.**
+   Das erste Wort samt Strich misst 12,5 Schrifthöhen. Bei 7 vw passte es nicht
+   überall, und der erlaubte Umbruch am `body` zerriss den Produktnamen. */
 .marke-titel {
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 6vw);
+  overflow-wrap: normal;
   font-weight: 600;
   letter-spacing: var(--sperrung-titel);
   text-transform: uppercase;
@@ -345,12 +377,158 @@ p:last-child {
    Überschrift, damit die Gliederung der Seite eine Ebene behält. */
 .marke-verfahren {
   margin: 0 0 var(--abstand-1);
-  font-size: 0.9375rem;
+  /* Die Zeilenlänge für Lesetext schöbe die Mitte nach links, 4T-0871. */
+  max-width: none;
+  /* Höchstens so groß, dass «ANFÄNGERVERFAHREN» auf 320 px in eine Zeile passt. */
+  font-size: min(0.9375rem, 5.4vw);
   font-weight: 700;
   letter-spacing: var(--sperrung);
   text-align: center;
   text-transform: uppercase;
   color: var(--gold-hell);
+}
+
+/* Die Wahl des Weges unter der Marke des Verfahrens, 4T-0244. **Zentriert wie
+   die Marke**, denn sie gehört zu ihr und ordnet wie sie beiden Bereichen
+   darunter über. Die Schaltflächen tragen die Bauform der Umschaltung der
+   Fassungen, siehe dort. */
+.pfad-wahl {
+  margin: 0 0 var(--abstand-2);
+  text-align: center;
+}
+
+.pfad-wahl[hidden] {
+  display: none;
+}
+
+.pfad-wahl-marke {
+  margin: 0 0 var(--abstand-1);
+  max-width: none;
+  font-size: 0.8125rem;
+  color: var(--text-leise);
+}
+
+.pfad-wahl-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--abstand-1);
+}
+
+/* Die Verfahren im Vergleich, 4T-0334: ein eigener Bereich über der Wahl des
+   Weges, seit 4T-0336 mit der Fläche der übrigen Bereiche; je Verfahren ein
+   Block untereinander und keine breite Tabelle, 14.7 des Didaktik-Konzepts.
+   Vier Spalten mit langen Stufennamen brächen auf schmalem Fenster um. */
+.vergleich-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-2);
+  /* Die Trennlinie des ersten Blocks klebte am Einleitungssatz, 4T-0868. */
+  margin-top: var(--abstand-2);
+}
+
+/* Der Schlusssatz gilt allen Verfahren und las sich als Teil des letzten,
+   4T-0869. */
+.vergleich-liste ~ .leise {
+  margin: var(--abstand-3) 0 0;
+}
+
+.vergleich-verfahren {
+  padding-top: var(--abstand-2);
+  border-top: var(--zierlinie);
+}
+
+.vergleich-verfahren > p {
+  margin: 0 0 var(--abstand-1);
+}
+
+.vergleich-name {
+  margin: 0 0 var(--abstand-1);
+  color: var(--gold);
+}
+
+/* Die Entscheidungshilfe unter der Gegenüberstellung, 4T-0339. Die Fragen als
+   Gruppen ohne den Rahmen des Browsers, denn der Bereich trägt schon einen;
+   die Antworten untereinander, damit lange Beschriftungen nicht umbrechen. */
+.vergleich-hilfe {
+  margin-top: var(--abstand-3);
+  padding-top: var(--abstand-2);
+  border-top: var(--zierlinie);
+}
+
+.vergleich-fragen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-2);
+  margin-bottom: var(--abstand-2);
+}
+
+.vergleich-frage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* Ein `fieldset` wird von sich aus nie schmaler als sein längstes Wort, und
+     das gilt ebenso für die Beschriftung in ihrer Flexreihe. */
+  min-inline-size: 0;
+}
+
+.vergleich-frage > label > span {
+  min-width: 0;
+}
+
+.vergleich-frage > legend {
+  margin-bottom: var(--abstand-1);
+  padding: 0;
+  color: var(--gold);
+}
+
+/* Der einleitende Satz trägt nur Abstand nach oben; ohne diesen stünde die
+   erste Frage an ihm an, gesehen am Bild in 4T-0348. */
+.vergleich-hilfe > .erklaerung {
+  margin-bottom: var(--abstand-2);
+}
+
+/* Knopf und Beschriftung nebeneinander, oben bündig, damit eine
+   umbrechende Beschriftung neben dem Knopf weiterläuft. */
+.vergleich-frage > label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--abstand-1);
+  cursor: pointer;
+}
+
+/* Die einzigen Auswahlknöpfe im Programm, 4T-0349. **Ohne Standardaussehen**,
+   denn der Browser zeichnet sie blau auf weiß und damit außerhalb von
+   Schwarz-Gold; derselbe Weg wie beim Kippschalter. Der Rand folgt der
+   Schrifthöhe, damit der Knopf auf der ersten Zeile sitzt. */
+.vergleich-frage input[type='radio'] {
+  appearance: none;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.2em 0 0;
+  border: 1px solid var(--gold-dunkel);
+  border-radius: 50%;
+  background: var(--grund-2);
+  cursor: pointer;
+}
+
+.vergleich-frage input[type='radio']:checked {
+  border-color: var(--gold);
+  background: radial-gradient(circle, var(--gold-hell) 0 35%, var(--grund-2) 40%);
+}
+
+.vergleich-ergebnis {
+  margin-top: var(--abstand-2);
+}
+
+.vergleich-schritte,
+.vergleich-zeiten {
+  margin: 0 0 var(--abstand-1);
+  padding-left: 1.25rem;
 }
 
 /* Bereichsüberschrift mit vorangestelltem Quadrat. Das Quadrat markiert den
@@ -398,6 +576,18 @@ p:last-child {
   margin: 0;
 }
 
+/* Am breiten Fenster stehen Lernpfad und Löser im ersten Bild, 4T-0846. */
+.kopf .kopf-wege {
+  display: none;
+  margin-top: var(--abstand-2);
+}
+
+@media (max-width: 59.99rem) {
+  .kopf .kopf-wege {
+    display: flex;
+  }
+}
+
 .raster {
   flex: 1;
   display: grid;
@@ -409,8 +599,10 @@ p:last-child {
 }
 
 /* Bei schmalen Fenstern stapeln sich die Bereiche in derselben Reihenfolge,
-   der Würfel bleibt oben. */
-@media (max-width: 60rem) {
+   der Würfel bleibt oben. Bis 59,99 und nicht bis 60, seit 4T-0786: Dort
+   enden alle Regeln für schmale Geräte, und bei genau 960 px stand die Seite
+   gestapelt ohne eine von ihnen. */
+@media (max-width: 59.99rem) {
   .raster {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -550,6 +742,33 @@ p:last-child {
     .tastenblock[data-seite='B'] {
       grid-area: 4 / 3;
     }
+
+    /* M steht unter dem Würfel, in seiner Spalte und mittig, seit 4T-0257. Die
+       mittlere Scheibe liegt zwischen links und rechts, und unter dem Würfel
+       steht sie keiner Seite näher als der anderen. Die Reihen darunter
+       rücken eine weiter; sie laufen über alle drei Spalten und finden in
+       Reihe 5 keinen Platz mehr.
+
+       Der Abstand steht seit 4T-0783 halb darüber und halb darunter, bei
+       gleicher Höhe: Ganz darüber stießen die Tasten an «Ansicht
+       zurücksetzen» und verdeckten die obere Seite seines Fokusrahmens. */
+    .tastenblock[data-seite='M'] {
+      grid-area: 5 / 2;
+      justify-self: center;
+      margin-block: var(--abstand-1);
+    }
+  }
+}
+
+/* Solange eine Eingabe läuft, 4T-0877: Zwischen Netz und Farben standen die
+   Zugtasten und die Reihe mit «Verwürfeln», alle gesperrt. Der Befund lag damit
+   einen halben Bildschirm unter den Feldern, die er nennt, und am quer gehaltenen
+   Tablet ragten die Farben aus dem Bild. **Ausgeblendet statt umgestellt**, damit
+   Bild und Dokument dieselbe Reihenfolge behalten. Unter 60 rem stehen Netz und
+   Farben seit 4T-0779 schon beieinander. */
+@media (min-width: 60rem) {
+  #buehne[data-eingabe] > :is(#tastenfeld-halter, #tasten-hinweis, #verlauf-reihe, #verwuerfelung) {
+    display: none;
   }
 }
 
@@ -615,11 +834,6 @@ p:last-child {
   /* Das Aufklappzeichen des Browsers nimmt die Farbe seines Elements. Ohne
      diese Zeile stünde es in der Textfarbe neben einer goldenen Marke. */
   color: var(--gold);
-}
-
-.klappe > summary:focus-visible {
-  outline: 2px solid var(--gold-hell);
-  outline-offset: 2px;
 }
 
 /* Der Abstand unter der Marke gehört dem geöffneten Zustand. Geschlossen wäre
@@ -802,6 +1016,34 @@ p:last-child {
   cursor: grabbing;
 }
 
+/* «Geschafft» am Würfel, 4T-0857. Es nimmt keinen Platz ein, damit unter dem Finger nichts
+   verrückt, und trägt eigenen Grund, denn in der Sicht von unten steht der Würfel dort. Im
+   Netz liegt es in der leeren Ecke rechts oben. */
+:is(.wuerfel-buehne, .netz)[data-geschafft]::before {
+  content: attr(data-geschafft);
+  z-index: 1;
+  padding: 2px 8px;
+  border: 1px solid var(--erfolg);
+  border-radius: 4px;
+  background: var(--grund-1);
+  color: var(--erfolg);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+.wuerfel-buehne[data-geschafft]::before {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.netz[data-geschafft]::before {
+  grid-area: 1 / 7 / 4 / 13;
+  place-self: center;
+}
+
 .wuerfel {
   position: relative;
   width: calc(var(--kante) * 3);
@@ -811,9 +1053,11 @@ p:last-child {
 }
 
 /* Der Schlagschatten liegt unter dem Würfel und dreht sich nicht mit. Er
-   erdet den Körper; ohne ihn schwebt er im Nichts. */
+   erdet den Körper; ohne ihn schwebt er im Nichts. **Hinter dem Würfel**, seit
+   4T-0895: In der Sicht von unten reicht dessen Spitze bis hierher und war grau. */
 .wuerfel-buehne::after {
   content: '';
+  z-index: -1;
   position: absolute;
   left: 50%;
   bottom: calc(var(--kante) * 0.1);
@@ -1219,10 +1463,15 @@ p:last-child {
 }
 
 /* Die wandernde Fokusstelle. Sie liegt innen, weil ein äußerer Ring bei einem
-   Feldchen von 14 px in die Nachbarn ragte. */
+   Feldchen von 14 px in die Nachbarn ragte.
+
+   **Zweifarbig, hell und darin dunkel**, seit 4T-0774: Der Grund ist hier eine
+   der zwölf Würfelfarben beider Paletten, und kein einzelner Ton hebt sich von
+   allen ab. Gold allein stand auf Gelb mit 1,06 zu 1. */
 .netz[data-bedienbar] .netz-feld:focus-visible {
-  outline: 2px solid var(--gold-hell);
+  outline: 2px solid var(--text);
   outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--grund-0);
 }
 
 /* Die Feldchen, die ein Befund der Prüfung nennt, 4T-0069.
@@ -1243,21 +1492,71 @@ p:last-child {
   z-index: 1;
 }
 
+/* Auch die Mitte, seit 4T-0782: Stimmt die Anzahl einer Farbe nicht, nennt der
+   Befund alle ihre Felder, und der Rand der festen Mitten gewänne sonst. */
+.netz[data-bedienbar] .netz-feld[data-fest][data-befund] {
+  box-shadow: 0 0 0 2px var(--fehler);
+}
+
+/* Die Mitten liegen über den hervorgehobenen Feldern, seit 4T-0878: Mit der
+   Kennzeichnung ohne Farbe ragt ihr Buchstabe in das Feld darüber und stand
+   sonst halb verdeckt. */
+.netz[data-bedienbar] .netz-feld[data-fest] {
+  z-index: 2;
+}
+
+/* Beide Ringe zugleich, sonst nähme der Fokus dem Feld seinen Befund. */
+.netz[data-bedienbar] .netz-feld[data-befund]:focus-visible {
+  box-shadow:
+    inset 0 0 0 4px var(--grund-0),
+    0 0 0 2px var(--fehler);
+}
+
 /* Die Farbwahl. Jede Schaltfläche trägt ihre Fläche, ihren Seitenbuchstaben
    und ihre Zählung; damit steht die Zahl dort, wo die Farbe gewählt wird, und
    nicht in einer eigenen Liste. */
 .eingabe-farben {
-  display: flex;
-  flex-wrap: wrap;
+  /* Gleich breite Spalten, seit 4T-0877 an jeder Breite: In einer Reihe, die
+     umbricht, rutschte die sechste Farbe weg, sobald eine Zahl zweistellig
+     wurde. **Sechs, drei oder zwei, nie fünf und eine**, seit 4T-0878; die
+     Schwellen messen die Bühne und folgen der Schriftgröße. */
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--abstand-1);
   margin: var(--abstand-2) 0;
+}
+
+@container (max-width: 35.49em) {
+  .eingabe-farben {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 15.5em) {
+  .eingabe-farben {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .farbwahl {
   display: flex;
   align-items: center;
-  gap: var(--abstand-1);
-  padding: var(--abstand-1);
+  justify-content: center;
+  gap: 4px;
+  padding: var(--abstand-1) 4px;
+  letter-spacing: 0;
+  /* Ruhend wie ein nicht gewähltes Segment, seit 4T-0765. Bis dahin fehlten
+     die drei Zeilen, und alle sechs Knöpfe trugen die goldene Füllung der
+     Grundregel: Welche Farbe gewählt ist, war nicht zu sehen, und Taste und
+     Zählung standen mit 1,11 zu 1 auf Gold. */
+  color: var(--gold);
+  background: var(--grund-2);
+  box-shadow: none;
+}
+
+.farbwahl:hover {
+  color: var(--gold-hell);
+  border-color: var(--gold);
 }
 
 /* Die gewählte Farbe trägt die goldene Füllung, wie ein gewähltes Segment
@@ -1279,6 +1578,8 @@ p:last-child {
      bliebe die Fläche ohne Auge, obwohl sie `data-farbe` trägt. */
   --feldmass: 1.5rem;
 
+  /* Nie schmaler, seit 4T-0779: In einem engen Knopf blieb ein Strich. */
+  flex: none;
   width: var(--feldmass);
   height: var(--feldmass);
   border-radius: var(--ecke-schaltflaeche);
@@ -1290,6 +1591,11 @@ p:last-child {
    Dieselbe Zahl steht als Augen auf dem Feldchen daneben, wenn die
    Kennzeichnung eingeschaltet ist; die Reihenfolge der Knöpfe folgt ihr. */
 .farbwahl-kuerzel {
+  /* Der Rahmen setzt sie ab, seit 4T-0895; «B 5 10/9» las sich wie eine einzige Angabe. */
+  padding: 0 3px;
+  border: 1px solid currentcolor;
+  border-radius: 3px;
+  line-height: 1.3;
   font-size: 0.6875rem;
   color: var(--text-leise);
 }
@@ -1334,19 +1640,367 @@ p:last-child {
   display: none;
 }
 
-/* Die Beschriftung liegt in der linken oberen Ecke ihrer Kachel. Ohne sie
-   ist die Zuordnung zur räumlichen Ansicht Ratesache. */
+/* Die Beschriftung sitzt auf der Mitte ihrer Seite, 4T-0875. Ohne sie ist die
+   Zuordnung zur räumlichen Ansicht Ratesache.
+
+   **Ihr Ton folgt der Farbe des Feldes und nicht der Seite**, denn M bewegt
+   die Mitten. Es sind die Töne der Augen, je Palette gewählt. */
 .netz-marke {
-  align-self: start;
-  justify-self: start;
-  z-index: 1;
-  margin: calc(var(--netz-feld) * -0.5) 0 0 calc(var(--netz-feld) * -0.1);
-  font-size: 0.75rem;
-  color: var(--text-leise);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: min(
+    calc(var(--netz-feld) * 0.8),
+    max(0.7rem, min(1rem, calc(var(--netz-feld) * 0.5)))
+  );
+  line-height: 1;
+  color: var(--text);
   pointer-events: none;
 }
 
+[data-farbe='U'] > .netz-marke {
+  color: var(--auge-u);
+}
+
+[data-farbe='F'] > .netz-marke {
+  color: var(--auge-f);
+}
+
+[data-farbe='R'] > .netz-marke {
+  color: var(--auge-r);
+}
+
+[data-farbe='L'] > .netz-marke {
+  color: var(--auge-l);
+}
+
+[data-farbe='B'] > .netz-marke {
+  color: var(--auge-b);
+}
+
+[data-farbe='D'] > .netz-marke {
+  color: var(--auge-d);
+}
+
+[data-palette='alternativ'] [data-farbe='R'] > .netz-marke {
+  color: var(--text-netz);
+}
+
+/* Auf dem Schleier von Lektion 8 ist jeder Grund dunkel. */
+.netz[data-ruecknahme] .netz-feld:not([data-ziel]) > .netz-marke {
+  color: var(--text);
+}
+
+/* Mit der Kennzeichnung ohne Farbe gehört die Fläche den Augen. Der Buchstabe
+   rückt auf die Fuge über der Mitte, wo keines sitzt, und trägt eigenen
+   Grund. */
+[data-kennzeichnung='an'] .netz .netz-feld > .netz-marke {
+  inset: 0 auto auto 50%;
+  /* Die Fuge misst 0,08 Felder, und davor liegt der Rand des Feldes. */
+  transform: translate(-50%, calc(-50% - 1px - var(--netz-feld) * 0.04));
+  padding: 0 0.15em;
+  border-radius: 2px;
+  background: var(--grund-0);
+  color: var(--text);
+  font-size: calc(var(--netz-feld) * 0.45);
+}
+
+/* ------------------------------ Die Eingabe auf schmalen Geräten, 4T-0779
+
+   **Netz und Farben stehen beieinander**: Wer einen Würfel überträgt, braucht
+   beide abwechselnd, und dazwischen lagen auf einem Telefon 1400 Punkte.
+   Verschoben wird allein die Anzeige. Was im Dokument dazwischensteht, ist
+   während der Eingabe gesperrt oder Text; die Tabulatortaste geht deshalb
+   weiter vom Netz zu den Farben.
+
+   Ab 60 rem platziert die Container-Abfrage weiter oben, und hier gilt nichts.
+
+   Die Feldgröße folgt der Breite der Bühne: zwölf Felder und elf Fugen zu
+   0,08. Die zweite Schranke gilt dem quer gehaltenen Telefon, sonst füllte das
+   Netz die ganze Höhe und die Farben lägen wieder darunter. */
+@media (max-width: 59.99rem) {
+  #buehne-marke,
+  #netz-halter {
+    order: -2;
+  }
+
+  #netz-halter {
+    /* Ein Rand zur Bildkante, sonst klebte das oberste Feld daran. */
+    scroll-margin-top: var(--abstand-1);
+  }
+
+  #eingabe-flaeche:not([hidden]) {
+    order: -1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .netz {
+    --netz-feld: clamp(14px, min(calc(100cqi / 12.88), 6.2vh), 30px);
+  }
+
+  /* Unmittelbar unter das Netz, vor Marke und Erklärung. */
+  .eingabe-farben {
+    order: -1;
+  }
+
+  /* Der Befund steht bei den Feldern, die er nennt, und nicht unter der
+     Schaltfläche, die zwei Absätze tiefer liegt. */
+  .eingabe-befund {
+    order: -1;
+    margin-top: 0;
+  }
+}
+
+/* ------------------------- Das Nachspielen auf schmalen Geräten, 4T-0780
+
+   **Der Würfel haftet am oberen Rand, solange eine Zugfolge läuft**, geübt wird
+   oder seine eigene Bedienung im Bild steht; wann genau, sagt `meldeNachspielen`. Auf
+   einem Telefon lag er 1700 Punkte über der Steuerung, und «Handgriff vor»
+   drehte ihn ungesehen. 4T-0057 hat einen haftenden Würfel verworfen, weil er
+   über die Bedienung der Bühne wanderte; dieser hat einen eigenen Streifen mit
+   deckendem Grund, und der Rest rollt darunter durch.
+
+   Sein Platz in der Bühne bleibt frei, damit am Anfang und am Ende nichts
+   springt. `data-nachspielen` nennt die Ansicht, `data-haftet` sagt, dass ihr
+   Platz hinausgerollt ist; beide kommen aus `main.js`.
+
+   **Nicht in einem niedrigen Fenster**: Quer gehalten oder stark vergrößert
+   bliebe unter dem Streifen kein Platz. */
+@media screen and (max-width: 59.99rem) and (min-height: 30rem) {
+  :root[data-nachspielen] {
+    /* Der Innenraum der Bühne: viermal `--abstand-3` und zwei Rahmenlinien. */
+    --netz-feld-fest: clamp(
+      14px,
+      min(calc((100vw - var(--abstand-3) * 4 - 2px) / 12.88), 6.2vh),
+      30px
+    );
+    --streifen: calc(var(--kante) * 5.5 + var(--abstand-1));
+  }
+
+  /* Was die Seite anspringt, hält unter dem Streifen und nicht dahinter. Steht er allein
+     wegen der Bühne da, 4T-0842, gilt das nur, solange die Tastatur darin steht: Ein
+     Sprung in die Lektion hielte sonst zweihundert Punkte zu tief. **Nicht als Abstand
+     der Knöpfe selbst**: Chromium rollt einen verdeckten Knopf dann nicht hervor. */
+  :root:is([data-spielt], [data-uebt]),
+  :root[data-nachspielen]:has(#buehne :focus-visible) {
+    scroll-padding-top: calc(var(--streifen) + 8px);
+  }
+
+  :root[data-nachspielen='netz'] {
+    --streifen: calc(var(--netz-feld-fest) * 9.64 + var(--abstand-3));
+  }
+
+  /* Beim Üben ist der Text daneben nie höher als der Platz unter dem Streifen, 4T-0837;
+     er rollt in sich, und sein Fokusrahmen läge sonst außerhalb des Bildes. */
+  :root[data-uebt] .stufe-text {
+    max-height: min(34rem, calc(100vh - var(--streifen) - 24px));
+    max-height: min(34rem, calc(100svh - var(--streifen) - 24px));
+  }
+
+  /* Ein Bereich, der abgefragt wird, hält in älteren Browsern auch feste
+     Kinder in sich fest. Gefragt wird er erst ab 60 rem. */
+  :root[data-nachspielen] #buehne {
+    container-type: normal;
+  }
+
+  :root[data-nachspielen] .netz {
+    --netz-feld: var(--netz-feld-fest);
+  }
+
+  :root[data-nachspielen] #wuerfel-halter:not([hidden]) {
+    height: calc(var(--kante) * 5.5);
+  }
+
+  :root[data-nachspielen] #netz-halter:not([hidden]) {
+    height: calc(var(--netz-feld-fest) * 9.64);
+  }
+
+  :root[data-haftet] :is(#wuerfel-halter, #netz-halter):not([hidden])::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 2;
+    height: var(--streifen);
+    background: var(--grund-1);
+    border-bottom: var(--zierlinie);
+  }
+
+  /* Die beiden Orte `top` stehen auch in `meldeNachspielen`, als Schwelle. */
+  :root[data-haftet] .wuerfel-buehne {
+    position: fixed;
+    z-index: 2;
+    top: 4px;
+    left: calc(50% - var(--kante) * 2.4);
+  }
+
+  :root[data-haftet] .netz {
+    position: fixed;
+    z-index: 2;
+    top: 16px;
+    left: calc(50% - var(--netz-feld-fest) * 6.44);
+  }
+}
+
+/* **Am breiten Fenster geht die Ansicht in ihrer Spalte mit**, 4T-0837, sobald unter dem
+   Inhalt der Bühne leerer Platz steht; wann das ist und wie hoch sie steht, sagt
+   `meldeMitlauf`. Waagerecht behält sie ihren Ort, denn `left` bleibt offen. Der Halter
+   behält sein Maß, sonst rückte die Bühne zusammen. */
+@media screen and (min-width: 60rem) {
+  :root[data-mitlauf] #wuerfel-halter:not([hidden]) {
+    width: calc(var(--kante) * 4.8);
+    height: calc(var(--kante) * 5.5);
+  }
+
+  :root[data-mitlauf] #netz-halter:not([hidden]) {
+    --netz-feld-breit: clamp(14px, 3.4vmin, 30px);
+
+    width: calc(var(--netz-feld-breit) * 12.88);
+    height: calc(var(--netz-feld-breit) * 9.64);
+  }
+
+  :root[data-mitlauf] :is(.wuerfel-buehne, .netz) {
+    position: fixed;
+    top: var(--mitlauf-oben);
+  }
+
+  :root[data-mitlauf='darunter'] :is(.wuerfel-buehne, .netz) {
+    position: relative;
+  }
+}
+
+/* Die Steuerung wie eine Fernbedienung und der Handgriff gleich darunter: Was
+   beim Weiterschalten niemand liest, steht am Ende des Bereichs. */
+@media (max-width: 59.99rem) {
+  #anstehend:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+
+  #anstehend > :is(.anstehend-lektion, .anstehend-beenden) {
+    align-self: start;
+  }
+
+  .anstehend-zuletzt {
+    order: 1;
+  }
+
+  /* **In der Reihenfolge des Dokuments**, seit 4T-0785, damit die
+     Tabulatortaste Reihe für Reihe geht: die Sprünge nach vorn oben, die drei
+     häufigen Knöpfe groß in der Mitte, die Sprünge ans Ende darunter.
+
+     Die Schrift der Knöpfe wächst bei «Groß» und «Sehr groß» nur so weit, wie
+     «Handgriff» in ein Drittel passt. Mit voller Größe brauchte die Steuerung
+     vier Reihen, und der Handgriff in Worten lag 150 Punkte unter dem Bild.
+
+     4,5 Hundertstel der Breite lassen dem Wort ab 360 px mindestens 6,3 em. Es
+     braucht in der Schrift des Containers 5,03 em, in Liberation Sans, so breit
+     wie Arial, 5,89; welche Schrift ein Telefon nimmt, ist nicht gemessen. */
+  @container (max-width: 34em) {
+    #anstehend .wiedergabe-steuerung {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .wiedergabe-steuerung > button {
+      grid-column: span 3;
+      min-height: 36px;
+      padding: 4px 2px;
+      line-height: 1.3;
+      font-size: min(0.6875rem, 4.5cqi);
+      letter-spacing: 0;
+    }
+
+    #wg-zug-zurueck,
+    #wg-abspielen,
+    #wg-zug-vor {
+      grid-column: span 2;
+      min-height: 48px;
+      font-size: min(0.75rem, 4.5cqi);
+    }
+  }
+
+  /* Große Schrift auf schmalem Gerät: «Zug 12 von 95» weicht dem Handgriff in
+     Worten, wo der Fortschritt im Schritt darunter steht. Eine Vorführung und
+     die kurze Lösung haben keinen und behalten die Zahl. */
+  /* Bei «Sehr groß» braucht der Handgriff in Worten den Platz. Niedriger werden
+     allein die vier Sprünge, die drei häufigen Knöpfe behalten ihre Höhe. */
+  @container (max-width: 16em) {
+    [data-schriftgroesse='sehrGross']
+      .wiedergabe-steuerung
+      > button:not(#wg-zug-zurueck, #wg-abspielen, #wg-zug-vor) {
+      min-height: 31px;
+    }
+  }
+
+  @container (max-width: 17em) {
+    :is([data-schriftgroesse='gross'], [data-schriftgroesse='sehrGross'])
+      .wiedergabe-stand:has(~ #anstehend-fortschritt:not([hidden])) {
+      order: 1;
+    }
+  }
+}
+
+/* Text, den allein die Vorlesehilfe bekommt, seit 4T-0767. **Nicht
+   `display: none`**, denn das nähme ihn auch ihr. */
+.nur-gelesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* **Was allein die Tastatur erklärt, entfällt an einem Gerät, das nur
+   Berührung kennt**, seit 4T-0781. Am Farbknopf las sich die Ziffer der Taste
+   dort als Teil der Zählung, «U 1 1/9». Ein Laptop mit Berührung hat einen
+   Zeiger und behält alles. Seit 4T-0786 auch die Kürzel am Tastenfeld: «⇧R»
+   ohne den Satz, der es erklärt, war dort ein Rätsel. */
+@media (hover: none) and (pointer: coarse) {
+  .nur-tastatur {
+    display: none;
+  }
+
+  /* Ohne das Kürzel wäre die Taste nur noch eine Zeile hoch. */
+  .zugtaste {
+    justify-content: center;
+    min-height: 48px;
+  }
+}
+
 /* ---------------------------------------------------------- Bedienelemente */
+
+/* Zweimal rasch auf «Handgriff vor» sind zwei Handgriffe und kein Wunsch nach
+   Vergrößerung, seit 4T-0781. Rollen und das Vergrößern mit zwei Fingern
+   bleiben. */
+button,
+select,
+input,
+summary,
+.netz-feld {
+  touch-action: manipulation;
+}
+
+/* **Wo die Tastatur steht, zeigt überall derselbe Ring**, seit 4T-0766, ohne
+   Aufzählung der Elemente. Bis dahin standen hier sieben gleiche Regeln für
+   sieben Arten, und was keine hatte, trug den Ring des Browsers, fast schwarz
+   auf schwarz: die drei Auswahlfelder der Einstellungen und die Liste der
+   Fälle. */
+:focus-visible {
+  outline: 2px solid var(--gold-hell);
+  outline-offset: 2px;
+}
+
+/* Die angezeigte Lektion und Stufe tragen denselben Ring schon als Zustand.
+   Der Fokus hebt sich dort mit Farbe und Stärke davon ab, sonst sähe man ihn
+   an genau diesem Punkt nicht. */
+.lektion-punkt[aria-current='true']:focus-visible,
+.stufe-punkt[aria-current='true']:focus-visible {
+  outline: 4px solid var(--text);
+}
 
 button {
   font: inherit;
@@ -1355,7 +2009,7 @@ button {
   letter-spacing: var(--sperrung);
   text-transform: uppercase;
   color: var(--grund-1);
-  background: linear-gradient(180deg, var(--gold-hell), var(--gold));
+  background: linear-gradient(180deg, var(--gold-hell), var(--knopf-unten, var(--gold)));
   border: 1px solid var(--gold-dunkel);
   border-radius: var(--ecke-schaltflaeche);
   /* Glanz an der oberen Kante, nicht auf der Fläche. */
@@ -1364,13 +2018,14 @@ button {
   cursor: pointer;
 }
 
+/* **Der Zeiger ändert einen Wert und setzt keine Füllung**, seit 4T-0764. Bis
+   dahin stand hier ein eigener Hintergrund, und `button:hover` wiegt schwerer
+   als eine einzelne Klasse: Jede Schaltfläche, die ihre Füllung über eine
+   Klasse ablegt, bekam sie unter dem Zeiger zurück und zeigte Gold auf Gold,
+   mit 1,28 zu 1, und «verwerfen» in der Zeitnahme gar nichts mehr. Der Wert
+   wirkt nur, wo die Füllung von oben überhaupt gilt. */
 button:hover {
-  background: linear-gradient(180deg, var(--gold-hell), var(--gold-hell));
-}
-
-button:focus-visible {
-  outline: 2px solid var(--gold-hell);
-  outline-offset: 2px;
+  --knopf-unten: var(--gold-hell);
 }
 
 /* Ruhende Schaltfläche: dunkel mit Goldrand, wie das «Ausblenden» der
@@ -1393,18 +2048,12 @@ button.ruhend {
    Werte behalten den Ton ihres Ausgangs und verlieren an Leuchtdichte; das
    trägt bis zur vollständigen Farbenblindheit. Eine zweite Randart schied
    aus, weil gestrichelt bei den Lektionspunkten schon «übersprungen» sagt. */
-button:disabled {
+button:is(:disabled, [aria-disabled='true']) {
   color: var(--text-gesperrt);
   background: var(--grund-2);
   border-color: var(--gold-gesperrt);
   box-shadow: none;
   cursor: default;
-}
-
-button:disabled:hover {
-  color: var(--text-gesperrt);
-  background: var(--grund-2);
-  border-color: var(--gold-gesperrt);
 }
 
 /* Das Kürzel trägt seine Farbe aus einer eigenen Klasse und bliebe sonst in
@@ -1413,21 +2062,61 @@ button:disabled .zugtaste-kuerzel {
   color: var(--text-gesperrt);
 }
 
-button.ruhend:hover {
+/* Die Punkte der Übersichten und die Knöpfe der Wahl antworten wie jede
+   ruhende Schaltfläche, seit 4T-0764. **Die Regel steht vor denen ihrer
+   Zustände**, die gleich viel wiegen: Abgeschlossen, gewählt und gesperrt
+   behalten damit ihre Schrift. */
+button.ruhend:hover,
+.lektion-punkt:hover,
+.stufe-punkt:hover,
+.stufe-fassung-punkt:hover,
+.pfad-wahl-punkt:hover {
   color: var(--gold-hell);
   border-color: var(--gold);
 }
 
+/* Gesperrtes antwortet nicht. **Nach der Regel darüber**, seit 4T-0790: Beide
+   wiegen gleich viel, und davor hellten gesperrte ruhende Knöpfe auf. */
+button:is(:disabled, [aria-disabled='true']):hover {
+  color: var(--text-gesperrt);
+  background: var(--grund-2);
+  border-color: var(--gold-gesperrt);
+}
+
 /* Segmentschalter. Genau ein Segment ist aktiv und trägt den Goldverlauf. */
+/* **Die Reihe bricht um, statt abzuschneiden**, seit 4T-0351. Gemessen am
+   2026-11-22 bei 390 px: «Gelöst nach» mit vier Wegen verschluckte «Roux» und
+   «ZZ», bei «Sehr groß» drei der vier, und die Palette ihren zweiten Eintrag.
+   Die Segmente behalten `flex: 1`; weil keines unter seine kleinste Breite
+   schrumpft, bricht die Reihe genau dann, wenn die Einträge nicht
+   nebeneinander passen, und wo sie passen, bleibt das Bild wie vorher. */
 .segmente {
   display: flex;
+  flex-wrap: wrap;
   border: var(--zierlinie);
   border-radius: var(--ecke-schaltflaeche);
   overflow: hidden;
 }
 
+/* Seitlich der kleinere Abstand, seit 4T-0351: Gestreckt werden die Segmente
+   ohnehin, der Abstand bestimmt also nur, wie schmal eines werden darf. Mit dem
+   größeren war ein einzelnes langes Wort, «Anfängerverfahren» oder
+   «Farbfehlsichtigkeit», bei «Sehr groß» und 390 px breiter als die Reihe. */
 .segmente button {
   flex: 1;
+  /* **Höchstens so breit wie die Reihe**, seit 4T-0770: Bei 320 px, also bei
+     400 Prozent Vergrößerung, und «Sehr groß» war ein Wort allein breiter und
+     wurde abgeschnitten. Gebrochen wird nur dann; `anywhere` statt
+     `break-word` bräche dagegen schon, wo heute die Reihe umbricht. */
+  max-width: 100%;
+  overflow-wrap: break-word;
+  /* Auf schmalem Gerät wächst die Schrift nur so weit, wie das längste Wort
+     passt, seit 4T-0786: «ANFÄNGERVERFAHREN» stand bei 360 px und «Sehr groß»
+     auf zwei Zeilen, ohne Trennstrich. Es braucht in Arial 14,95 em,
+     «Farbfehlsichtigkeit» 15,14 em, und von der Breite gehen bei «Sehr groß»
+     rund 125 px an Ränder und Abstände. Unter 11 px wird sie nie. */
+  font-size: clamp(11px, (100vw - 125px) / 15.2, 0.8125rem);
+  padding-inline: var(--abstand-1);
   border: 0;
   border-radius: 0;
   color: var(--text-leise);
@@ -1439,6 +2128,17 @@ button.ruhend:hover {
   color: var(--grund-1);
   background: linear-gradient(180deg, var(--gold-hell), var(--gold));
   box-shadow: var(--glanz-kante);
+}
+
+/* **Der Fokusrahmen liegt innen**, seit 4T-0774: Die Reihe schneidet ab, was
+   über sie hinausragt, und vom gemeinsamen Rahmen war an keinem der Schalter
+   etwas zu sehen. Auf dem goldenen Segment ist er dunkel. */
+.segmente button:focus-visible {
+  outline-offset: -4px;
+}
+
+.segmente button[aria-pressed='true']:focus-visible {
+  outline-color: var(--grund-1);
 }
 
 /* Ein gesperrtes Segment, 4T-0138. **Die Regel hat gefehlt**, und das war kein
@@ -1484,7 +2184,8 @@ button.ruhend:hover {
 /* Luft vor der zweiten Beschriftung. Ohne sie stünden Schalter und die
    Beschriftung des nächsten gleich weit auseinander wie Beschriftung und ihr
    eigener Schalter, und die Zusammengehörigkeit ginge verloren. */
-.segmente + .training-marke {
+.segmente + .training-marke,
+.kantenuebung > .training-marke {
   margin-top: var(--abstand-2);
 }
 
@@ -1615,6 +2316,120 @@ button.ruhend:hover {
   display: none;
 }
 
+/* Die Übung schlechter Kanten, 4T-0312. Ein eigener Block unter der Übung der
+   Fälle, abgesetzt durch eine Zierlinie, weil er eine andere Frage stellt: eine
+   Auswahl von Kanten und keinen Fall. */
+.kantenuebung {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-1);
+  margin-top: var(--abstand-3);
+  padding-top: var(--abstand-2);
+  border-top: var(--zierlinie);
+}
+
+.kantenuebung-titel {
+  margin: 0;
+  color: var(--gold-hell);
+  font-size: 0.9375rem;
+}
+
+/* `.datei-reihe` setzt `display`, und das schlägt `hidden` an den
+   Schaltflächen nicht nieder; die Schaltfläche selbst kann es aber, wie bei
+   `.lektion-uebung button[hidden]`. */
+.kantenuebung button[hidden] {
+  display: none;
+}
+
+.kantenuebung-frage {
+  margin: var(--abstand-1) 0 0;
+  color: var(--gold-hell);
+}
+
+.kantenuebung-frage[hidden] {
+  display: none;
+}
+
+/* Die Plätze als Umschalter in einem Raster. **Geschätzt und nicht gemessen:**
+   Der längste Name ist «hinten rechts» mit 13 Zeichen, englisch «bottom right»
+   mit 12; bei 9rem je Spalte passen zwei bis drei nebeneinander. Die
+   Sichtprüfung des Sponsors misst nach. */
+.kantenuebung-plaetze {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--abstand-1);
+}
+
+.kantenuebung-plaetze[hidden] {
+  display: none;
+}
+
+/* Ein nicht angetippter Platz trägt die Gestalt eines nicht gewählten Segments
+   und ein angetippter den Goldverlauf; **dieselbe Bedeutung, dieselbe Gestalt**,
+   wie es der Segmentschalter seit 4T-0025 vorgibt. */
+.kantenuebung-plaetze button[aria-pressed='false'] {
+  color: var(--text-leise);
+  background: var(--grund-2);
+  border-color: var(--grund-2);
+  box-shadow: none;
+}
+
+/* Der gemeinsame Behälter von Urteil, Merkmalen und Hinweis, 4T-0314. Er ist
+   eine Statusmeldung als Ganzes; ein verborgenes Kind zählt beim Abstand nicht
+   mit. */
+.kantenuebung-rueckmeldung {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-1);
+}
+
+/* Die Regeln unter den Merkmalen, einmal je Regel, 4T-0315. Marke und Absatz
+   sind die der Merkmale des Trainings, denn sie sagen dasselbe: was zu einem
+   Fehler gehört. */
+.kantenuebung-regeln {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-1);
+  margin-top: var(--abstand-1);
+}
+
+.kantenuebung-regeln[hidden] {
+  display: none;
+}
+
+/* Das Urteil wie das des Trainings und aus demselben Grund. */
+.kantenuebung-urteil {
+  margin: var(--abstand-2) 0 0;
+  padding: var(--abstand-1) var(--abstand-2);
+  border-left: 2px solid var(--gold);
+  color: var(--gold);
+  font-size: 0.8125rem;
+}
+
+.kantenuebung-urteil[data-art='erfolg'] {
+  border-left-color: var(--erfolg);
+  color: var(--erfolg);
+}
+
+.kantenuebung-urteil[hidden] {
+  display: none;
+}
+
+.kantenuebung-merkmale {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abstand-1);
+  margin: 0;
+  padding-left: var(--abstand-3);
+  color: var(--text-leise);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.kantenuebung-merkmale[hidden] {
+  display: none;
+}
+
 /* Die Marke nennt, was folgt. Gold wie die Marke der Merkmale und aus
    demselben Grund: Sie ist eine Antwort und keine Beschriftung einer
    Bedienung. */
@@ -1627,19 +2442,25 @@ button.ruhend:hover {
 /* Die Zugfolge selbst. **Gemessen 6 bis 19 Züge**, über alle sechzehn Fälle;
    der längste Wortlaut trägt 48 Zeichen. Die Notationsschrift kommt über die
    Klasse `.notation`; hier steht nur, was diese Zeile von den Absätzen um sie
-   herum unterscheidet. */
+   herum unterscheidet. Seit 4T-0738 steht sie zuletzt und trägt keinen
+   Abstand nach unten mehr. */
 .training-folge {
-  margin: 0 0 var(--abstand-1);
+  margin: 0;
   color: var(--text);
   font-size: 0.9375rem;
   letter-spacing: var(--sperrung);
 }
 
-/* Der Absatz zur Ausrichtung. **Gemessen 105 bis 236 Zeichen** in beiden
-   Sprachen; das ist Lesetext und trägt dieselbe Behandlung wie der
-   Merkmalstext. */
+/* Die beiden Absätze des Bildes, seit 4T-0716 das Merkmal über der
+   Ausrichtung, seit 4T-0738 beide über der Zugfolge. **Gemessen am
+   2026-12-05 über alle 165 Fälle** mit `dist/laengen-0738.mjs`: der erste 90
+   bis 701 Zeichen deutsch und 81 bis 724 englisch, der zweite 50 bis 509 und
+   51 bis 544; bis 4T-0713 stand hier 105 bis 236 für den zweiten. Das ist
+   Lesetext und trägt dieselbe Behandlung wie der Merkmalstext. Beide halten
+   Abstand zur Marke darunter. */
+.training-erkennung,
 .training-ausrichtung {
-  margin: 0;
+  margin: 0 0 var(--abstand-1);
   color: var(--text-leise);
   font-size: 0.8125rem;
   line-height: 1.5;
@@ -1676,7 +2497,7 @@ button.ruhend:hover {
 /* Der Rollbereich um die Tabelle, 4T-0174.
 
    **Dieselbe Grenze und dasselbe Mittel wie bei der Deckungsliste im
-   Übergang**, `.stufe-deckung` weiter unten: 16rem mit Rollbereich. Zwei
+   Übergang**, `.stufe-deckung` weiter unten: 24rem mit Rollbereich. Zwei
    Bauformen für dieselbe Frage wären zwei Stellen, an denen sie zu entscheiden
    ist, und der Anwender müsste zwei Verhaltensweisen lernen.
 
@@ -1691,7 +2512,8 @@ button.ruhend:hover {
    Fallnamen brächen um. Das ist derselbe Irrtum wie am 2026-09-02, als die
    Breitenangabe an der Zelle im Rumpf stand. */
 .training-messwerte-rahmen {
-  max-height: 16rem;
+  margin-bottom: var(--abstand-3);
+  max-height: 27rem;
   overflow-y: auto;
 }
 
@@ -1703,8 +2525,8 @@ button.ruhend:hover {
 }
 
 /* Die Kopfzeile tritt zurück: Sie benennt die Spalten und ist nicht die
-   Auskunft. Gesperrte Versalien wie bei den Marken der Wahl darüber, und aus
-   demselben Grund; die Wörter tragen 4 bis 9 Zeichen. */
+   Auskunft. Bis 4T-0379 in gesperrten Versalien wie die Marken der Wahl
+   darüber; seither ohne, Grund an der Kopfregel unten. */
 .training-messwerte-tabelle th {
   text-align: left;
   font-weight: normal;
@@ -1734,8 +2556,14 @@ button.ruhend:hover {
   background: var(--grund-0);
   color: var(--text-leise);
   font-size: 0.75rem;
-  letter-spacing: var(--sperrung);
-  text-transform: uppercase;
+  /* **Ohne Versalien und Sperrung, und im Notfall in sich umbrechend**, seit
+     4T-0379. Gemessen am 2026-11-22 liefen «ERKENNEN», «AUSFÜHREN» und
+     «RECOGNISE» gesperrt in Versalien über ihre Spalte, schmal schon bei
+     normaler Schrift und bei «Sehr groß» auch breit; gemessen bei 390, 1000
+     und 1366 px Fensterbreite war die Tabelle 260 bis 500 px breit. Eine
+     Regel nach Fensterbreite traf das nicht, und eine nach Schriftgröße nur
+     zum Teil; diese gilt immer. */
+  overflow-wrap: anywhere;
 }
 
 /* **Die Spaltenbreite gehört an die Kopfzeile und nicht an die Zellen
@@ -1744,11 +2572,13 @@ button.ruhend:hover {
    2026-09-02 gemessen: Sie stand dort, die drei Spalten teilten sich die
    Breite zu gleichen Teilen, und die Namen brachen auf zwei Zeilen um.
 
-   **56 Prozent, und die Zahl ist gemessen:** Der längste deutsche Name misst
-   230 px von 491 px, der längste englische 255; bei 56 Prozent bleiben 275 px,
-   und damit steht in beiden Sprachen jeder Name einzeilig. */
+   **Die Hälfte für die Namen, seit 4T-0379**; bis dahin 56 Prozent, gemessen
+   2026-09-02 an einer Tabelle von 491 px. Die Zahlenspalten bekommen damit je
+   ein Viertel, genug für «Ausführen» bei normaler Schrift auch in der engsten
+   Lage. Lange Namen brechen um, und wo ein einzelnes Wort länger ist als die
+   Spalte, in sich. */
 .training-messwerte-tabelle thead th:first-child {
-  width: 56%;
+  width: 50%;
 }
 
 /* Der Name des Falls. Die Spaltenbreite steht an der Kopfzeile, siehe dort.
@@ -1761,6 +2591,7 @@ button.ruhend:hover {
   padding: 0 var(--abstand-1) 0 0;
   color: var(--text-leise);
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 /* Das Zurücksetzen unter der Liste, 4T-0144. `.datei-reihe` trägt die
@@ -1770,12 +2601,14 @@ button.ruhend:hover {
 }
 
 /* Die Zahlen. Gold, weil sie die Auskunft sind, auf die es hier ankommt, und
-   in der Notationsschrift nicht: Es sind Zahlen und keine Züge. */
+   in der Notationsschrift nicht: Es sind Zahlen und keine Züge.
+
+   **Ohne Umbruchverbot**, seit 4T-0783: Es wirkt allein dort, wo das Paar
+   breiter ist als seine Spalte, und schob es dann aus der Tabelle. */
 .training-messwert-zahlen {
   padding: 0;
   color: var(--gold-hell);
   line-height: 1.6;
-  white-space: nowrap;
 }
 
 /* Die Zeitnahme, 4T-0147. Ein Bereich wie das Training darüber und mit
@@ -1786,7 +2619,7 @@ button.ruhend:hover {
   gap: var(--abstand-1);
 }
 
-/* Der geltende Weg über der Uhr. Die Luft darüber trennt ihn von der Wahl. */
+/* Die geltende Messart über der Uhr. Die Luft darüber trennt sie von der Wahl. */
 .zeitnahme-weg {
   margin: var(--abstand-2) 0 0;
 }
@@ -1827,11 +2660,36 @@ button.ruhend:hover {
   margin-top: var(--abstand-2);
 }
 
+/* Die Wahl des Verfahrens über den Messarten, 4T-0307. Die Beschriftung wie die
+   der Schalter im Training gebaut und nicht von ihr geliehen, aus dem Grund,
+   der dort steht. Die Rücknahme für `hidden` braucht der Schalter, weil
+   `.segmente` im Bestand `display` setzt. */
+.zeitnahme-verfahren-marke {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: var(--sperrung);
+  text-transform: uppercase;
+}
+
+.zeitnahme-verfahren[hidden],
+.zeitnahme-verfahren-marke[hidden] {
+  display: none;
+}
+
+/* Das Verfahren eines Versuchs im Verlauf. Leise wie der Zeitpunkt, denn es
+   ordnet die Zeit ein und ist nicht das Gemessene. */
+.zeitnahme-verlauf-verfahren {
+  padding: 0 var(--abstand-1) 0 0;
+  color: var(--text-leise);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
 /* Der Verlauf, 4T-0153. Ein Aufklapper unter dem Hinweis, zugeklappt als
    Vorgabe.
 
-   **Der Abstand steht hier und nicht am ersten Weg darin**, damit er auch im
-   geschlossenen Zustand gilt: Dann sind die Wege aus der Darstellung, ihr Rand
+   **Der Abstand steht hier und nicht an der ersten Messart darin**, damit er auch im
+   geschlossenen Zustand gilt: Dann sind die Messarten aus der Darstellung, ihr Rand
    wäre es mit und die Marke rückte an den Hinweis heran. Dieselbe Lage und
    dasselbe Mittel wie bei `.training-messwerte`. */
 .zeitnahme-verlauf {
@@ -1854,13 +2712,13 @@ button.ruhend:hover {
   font-size: 0.9375rem;
 }
 
-/* Ein Weg mit seinen Kennzahlen und seiner Liste. Der Abstand trennt ihn vom
-   vorigen; der erste sitzt unter der Erklärung und trägt ihn ebenso. */
+/* Eine Messart mit ihren Kennzahlen und ihrer Liste. Der Abstand trennt sie von
+   der vorigen; die erste sitzt unter der Erklärung und trägt ihn ebenso. */
 .zeitnahme-verlauf-weg {
   margin-top: var(--abstand-2);
 }
 
-/* Der Name des Weges. Gesperrte Versalien wie die Kopfzeilen der Tabellen und
+/* Der Name der Messart. Gesperrte Versalien wie die Kopfzeilen der Tabellen und
    aus demselben Grund: Er benennt eine Gruppe und ist nicht die Auskunft. */
 .zeitnahme-verlauf-wegmarke {
   margin: 0 0 var(--abstand-1);
@@ -1871,7 +2729,7 @@ button.ruhend:hover {
   text-transform: uppercase;
 }
 
-/* Der Satz für einen Weg ohne Versuch. Leise wie die Erklärungen, denn er sagt,
+/* Der Satz für eine Messart ohne Versuch. Leise wie die Erklärungen, denn er sagt,
    dass nichts da ist, und ist keine Auskunft über eine Zeit. */
 .zeitnahme-verlauf-leer {
   margin: 0;
@@ -1882,7 +2740,7 @@ button.ruhend:hover {
 
 /* Bestzeit und Durchschnitte in einer Reihe. **Eine Zeile und keine drei**, und
    das ist gemessen: Mit den drei Paaren nebeneinander trägt die Reihe 21 px,
-   untereinander wären es 63 px je Weg und damit 84 px mehr im Bereich. */
+   untereinander wären es 63 px je Messart und damit 84 px mehr im Bereich. */
 .zeitnahme-verlauf-kennzahlen {
   display: flex;
   flex-wrap: wrap;
@@ -1900,7 +2758,11 @@ button.ruhend:hover {
    «Bestzeit» von seiner Zahl so weit wie von der nächsten Kennzahl. */
 .zeitnahme-verlauf-kennzahl {
   display: flex;
-  gap: var(--abstand-1);
+  /* Passt der Wert nicht neben seinen Namen, steht er darunter, seit 4T-0778.
+     Bis dahin ragte «noch zu wenige Versuche» beim längsten Verfahrensnamen
+     und «Sehr groß» auf einem Telefon aus dem Fenster. */
+  flex-wrap: wrap;
+  gap: 0 var(--abstand-1);
   line-height: 1.6;
 }
 
@@ -1916,12 +2778,32 @@ button.ruhend:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* Die Liste der Versuche. **`table-layout: fixed` wie bei den Messwerten**,
-   damit die drei Spalten unabhängig von der längsten Zeit an derselben Stelle
-   sitzen; der Blick soll die Zeit ohne Suchen finden. */
+/* Der Rahmen um die Liste, 4T-0371. Er rollt waagerecht, wenn die fünf Spalten
+   nicht nebeneinander passen, und nur dann; die Seite selbst bleibt still. */
+.zeitnahme-verlauf-rahmen {
+  overflow-x: auto;
+  /* **Platz für den Fokusring**, seit 4T-0372 nach der Gegenprüfung: Ein
+     rollender Rahmen schneidet ab, was über ihn hinausragt, und der Ring von
+     «verwerfen» liegt 4 px außerhalb der Schaltfläche, rechts am Rand. Der
+     Innenabstand gibt ihm Raum, der gleich große negative Rand hält die Tabelle
+     an ihrer Stelle.
+
+     **Rechts gibt ihn die Zelle des Griffs**, seit 4T-0814: Ist die Tabelle breiter
+     als der Rahmen, am Telefon in Firefox und Safari, rollt der Innenabstand am Ende
+     nicht mit, und der Ring fehlte dort wieder. */
+  padding: 4px 0 4px 4px;
+  margin: -4px;
+}
+
+/* Die Liste der Versuche. **Die Spalten verteilt der Browser nach ihrem
+   Inhalt**, seit 4T-0371. Bis dahin standen feste Prozente nach
+   `table-layout: fixed`, gerechnet für eine Tabelle von 683 px; tatsächlich
+   ist sie breit rund 470 px und schmal rund 290 px breit, und am Bild vom
+   2026-11-22 liefen Kopf, Verfahren und Zeitpunkt ineinander. Was der feste
+   Aufbau wollte, dass die Zeit in jeder Zeile an derselben Stelle steht,
+   leistet die Tabelle auch so: Eine Spalte ist in allen Zeilen gleich breit. */
 .zeitnahme-verlauf-tabelle {
   width: 100%;
-  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.8125rem;
 }
@@ -1931,41 +2813,16 @@ button.ruhend:hover {
   font-weight: normal;
 }
 
-.zeitnahme-verlauf-tabelle thead th {
-  padding-bottom: var(--abstand-1);
+/* Rechts derselbe Abstand wie im Rumpf, seit 4T-0371, damit «VERSUCH» nicht an
+   «ZEIT» stößt; der Kopf bricht nicht um. */
+.zeitnahme-verlauf-tabelle thead :is(th, td) {
+  padding: 0 var(--abstand-1) var(--abstand-1) 0;
+  white-space: nowrap;
   border-bottom: var(--zierlinie);
   color: var(--text-leise);
   font-size: 0.75rem;
   letter-spacing: var(--sperrung);
   text-transform: uppercase;
-}
-
-/* Die Spaltenbreiten gehören an die Kopfzeile: Bei `table-layout: fixed`
-   bestimmt allein die erste Zeile die Aufteilung, und dieselbe Angabe an einer
-   Zelle im Rumpf wirkt gar nicht. Am 2026-09-02 bei den Messwerten gemessen
-   und dort kommentiert.
-
-   **Die vier Zahlen sind gemessen**, am 2026-09-03 in beiden Sprachen und bei
-   683 px Tabellenbreite. Je Spalte steht der größere Wert aus Kopfzeile und
-   Inhalt: 67 px für «VERSUCH» gegen 43 px für eine vierstellige Nummer, 70 px
-   für «1:27,20 s», 128 px für «03/09/2026, 17:28» und 57 px für «verwerfen».
-   Mit 16, 22 und 32 Prozent bleiben 109, 150 und 219 px, und die vierte Spalte
-   nimmt mit 30 Prozent den Rest; ihre Luft liegt links vom rechts
-   ausgerichteten Griff.
-
-   **Die Angabe der vierten Spalte fehlt bewusst.** Eine Tabelle mit vier
-   festen Prozentwerten müsste bei jeder Änderung auf hundert gerechnet werden;
-   die letzte Spalte nimmt, was übrig ist. */
-.zeitnahme-verlauf-tabelle thead th:first-child {
-  width: 16%;
-}
-
-.zeitnahme-verlauf-tabelle thead th:nth-child(2) {
-  width: 22%;
-}
-
-.zeitnahme-verlauf-tabelle thead th:nth-child(3) {
-  width: 32%;
 }
 
 /* Die laufende Nummer. Leise, denn sie ordnet und ist nicht die Auskunft. */
@@ -1986,12 +2843,13 @@ button.ruhend:hover {
 
 /* Der Zeitpunkt. Leise, denn er ordnet die Zeit in den Kalender ein und ist
    nicht das Gemessene. */
+/* **Er darf nach dem Komma umbrechen**, seit 4T-0371, Datum über Uhrzeit:
+   Unter fünf Spalten ist er die längste, die das ohne Verlust kann. */
 .zeitnahme-verlauf-zeitpunkt {
-  padding: 0;
+  padding: 0 var(--abstand-1) 0 0;
   color: var(--text-leise);
   font-variant-numeric: tabular-nums;
   line-height: 1.6;
-  white-space: nowrap;
 }
 
 /* Der Satz über die nicht gezeigten Versuche. Er steht unter der Liste, weil er
@@ -2006,18 +2864,23 @@ button.ruhend:hover {
   white-space: nowrap;
 }
 
+/* Statt einer Zeit ein Satz, und der darf umbrechen. */
+.zeitnahme-verlauf-wert[data-ohne-zeit] {
+  white-space: normal;
+}
+
 /* Die Zelle mit dem Griff zum Verwerfen, 4T-0154. Rechts ausgerichtet, damit
    die Griffe eine Spalte bilden und nicht hinter Zeiten verschiedener Länge
    einrücken. */
 .zeitnahme-verlauf-griff {
-  padding: 0;
+  padding: 0 4px 0 0;
   text-align: right;
 }
 
 /* Der Griff zum Verwerfen, 4T-0154. **Ein schlanker Textgriff und keine
    Schaltfläche des Bestands**, und das ist gemessen: Mit dem Polster, den
    Versalien und dem Goldverlauf einer gewöhnlichen Schaltfläche misst eine
-   Zeile 41,3 px statt 23,3, und der Bereich stünde bei zwölf Zeilen je Weg bei
+   Zeile 41,3 px statt 23,3, und der Bereich stünde bei zwölf Zeilen je Messart bei
    1557 px statt 1125. Vierundzwanzig goldene Flächen untereinander wären zudem
    eine Wand neben einer Spalte aus Zahlen, und der Blick fände die Zeit nicht
    mehr.
@@ -2052,7 +2915,7 @@ button.ruhend:hover {
 }
 
 /* Das Löschen des ganzen Verlaufs, 4T-0154. `.datei-reihe` trägt die
-   Ausrichtung; hier steht allein der Abstand zu den Wegen darüber. Dieselbe
+   Ausrichtung; hier steht allein der Abstand zu den Messarten darüber. Dieselbe
    Bauform wie `.training-zuruecksetzen`. */
 .zeitnahme-verlauf-loeschen {
   margin-top: var(--abstand-2);
@@ -2097,11 +2960,6 @@ button.ruhend:hover {
   background: var(--grund-1);
 }
 
-.kippschalter:focus-visible {
-  outline: 2px solid var(--gold-hell);
-  outline-offset: 2px;
-}
-
 /* Wer Bewegung abgeschaltet hat, bekommt auch hier keine. */
 @media (prefers-reduced-motion: reduce) {
   .kippschalter::after {
@@ -2138,7 +2996,9 @@ select {
 .tastenfeld-zeile {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--abstand-3);
+  /* Umgebrochen so weit wie zwischen zwei Zeilen, 4T-0904: Sonst rückte am Telefon D zu R
+     und L zu F, als gehörten sie zusammen. */
+  gap: var(--abstand-2) var(--abstand-3);
 }
 
 .tastenblock {
@@ -2168,7 +3028,7 @@ select {
   font-family: var(--schrift);
 }
 
-.zugtaste:hover .zugtaste-kuerzel {
+.zugtaste:not(:disabled):hover .zugtaste-kuerzel {
   color: var(--gold-hell);
 }
 
@@ -2229,12 +3089,30 @@ select {
 }
 
 .anstehend-klartext {
+  display: grid;
   margin: var(--abstand-1) 0 0;
+}
+
+/* Der längste mögliche Satz liegt unsichtbar darunter und hält den Platz, damit der
+   Knopf weiter unten beim Abspielen nicht springt, 4T-0827; ebenso in der Zeile
+   danach. Das leere Zeichen hält eine Zeile, wo es keinen gibt. */
+#anstehend-satz,
+#anstehend-griff,
+.anstehend-klartext::after,
+.anstehend-griff::after {
+  grid-area: 1 / 1;
+}
+
+.anstehend-klartext::after,
+.anstehend-griff::after {
+  content: attr(data-platz) '\200b';
+  visibility: hidden;
 }
 
 /* Woraus der Griff entsteht, 4T-0040. Leiser als die Ansage darüber: Sie ist
    die Anweisung, dies die Auskunft, welche Züge der Lösung darin stecken. */
 .anstehend-griff {
+  display: grid;
   margin: var(--abstand-1) 0 0;
   font-size: 0.875rem;
   color: var(--text-leise);
@@ -2258,13 +3136,15 @@ select {
   font-style: italic;
 }
 
-.anstehend-lektion {
+.anstehend-lektion,
+.anstehend-beenden {
   margin-top: var(--abstand-2);
 }
 
 /* Die Liste bekommt eine feste Höhe und führt die Stelle mit. Ohne Begrenzung
    schöbe eine Lernlösung von 152 Zügen alles darunter aus dem Bild. */
 .zugliste {
+  margin-bottom: var(--abstand-3);
   max-height: 16rem;
   overflow-y: auto;
   font-size: 0.875rem;
@@ -2287,6 +3167,13 @@ select {
   display: flex;
   flex-wrap: wrap;
   margin: 0;
+}
+
+/* Name und erster Zug, 4T-0892, und der ganze Griff bis «= U2», 4T-0895, brechen nicht
+   auseinander, außer sie passen selbst in keine Zeile. */
+.zugliste-halt {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 /* Der durchsichtige Rand steht von Anfang an. Ohne ihn rückten die Züge um
@@ -2366,7 +3253,7 @@ select {
   letter-spacing: 0.06em;
 }
 
-.zugliste-folgemarke:first-child {
+:is(.zugliste-reihe, .zugliste-halt:first-child) > .zugliste-folgemarke:first-child {
   padding-left: 0;
 }
 
@@ -2553,18 +3440,79 @@ select {
    größte einzelne Absatz misst 11,2 rem; die Zusage des Tasks, dass ein Absatz
    vollständig steht, ist damit dreifach erfüllt. */
 .lektion-text {
-  margin-bottom: var(--abstand-2);
+  margin-bottom: var(--abstand-3);
   max-height: 34rem;
   overflow-y: auto;
 }
 
-/* Ein Rollbereich ohne fokussierbaren Inhalt nimmt der Browser von sich aus in
-   die Tastaturreihenfolge auf, damit die Pfeiltasten ihn bewegen können. Ohne
-   diese Zeile stünde dort sein eigener Ring, der die Farben des Betriebssystems
-   trägt und nicht die dieser Oberfläche. */
-.lektion-text:focus-visible {
-  outline: 2px solid var(--gold-hell);
-  outline-offset: 2px;
+/* Geht der Text unter dem Rand weiter, läuft er dort aus, 4T-0848; ob, sagt
+   `view/rollbereich.js`. **Nicht mit der Tastatur darin**: Eine Maske schnitte den
+   Fokusrahmen ab. Listen und Tabelle ebenso, seit 4T-0895; allein die Zugfolge nicht, denn
+   dort kann der anstehende Zug am Rand stehen. */
+@media screen and (forced-colors: none) {
+  :is(
+      .lektion-text,
+      .stufe-lehrtext,
+      .stufe-text,
+      .stufe-deckung,
+      .training-messwerte-rahmen
+    )[data-mehr]:not(:focus-visible) {
+    -webkit-mask-image: linear-gradient(to top, transparent, #000 2.5rem);
+    mask-image: linear-gradient(to top, transparent, #000 2.5rem);
+  }
+}
+
+/* Der Pfeil darunter, 4T-0890, denn zwischen zwei Absätzen läuft nichts aus. Er steht im
+   Abstand unter dem Bereich und nimmt keinen eigenen Platz; so rückt nichts, wenn er kommt
+   oder geht. Er ist ein Zeichen und keine Farbe, und der Kontrastmodus zeigt ihn mit. */
+.rollpfeil {
+  position: relative;
+  height: 0;
+  visibility: hidden;
+}
+
+@media screen {
+  [data-mehr] + .rollpfeil {
+    visibility: visible;
+  }
+}
+
+.rollpfeil-zeichen {
+  position: absolute;
+  /* Näher am Text, zu dem es gehört, als am Nachbarn darunter. */
+  bottom: var(--abstand-1);
+  left: 50%;
+  padding: 0 var(--abstand-2);
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  letter-spacing: var(--sperrung);
+  text-transform: uppercase;
+  white-space: nowrap;
+  line-height: var(--abstand-2);
+  color: var(--gold);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.rollpfeil-zeichen:hover {
+  color: var(--gold-hell);
+}
+
+/* Im Kontrastmodus legt der Browser hinter jede Schrift eine deckende Fläche; diese hier
+   schnitte den Fokusrahmen des Bereichs darüber und des Knopfs darunter an. */
+@media (forced-colors: active) {
+  .rollpfeil-zeichen {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+}
+
+.rollpfeil-zeichen::after {
+  content: ' ▾';
+  font-size: 1.25rem;
+  line-height: 1;
+  vertical-align: -0.15em;
 }
 
 .lektion-absatz {
@@ -2609,6 +3557,10 @@ select {
 }
 
 .lektion-uebung {
+  margin-bottom: var(--abstand-2);
+}
+
+.lektion-aufgabe {
   margin-bottom: var(--abstand-2);
 }
 
@@ -2677,6 +3629,19 @@ select {
 
 .stufe {
   margin-bottom: var(--abstand-3);
+}
+
+/* Beide Klassen, denn `.erklaerung` steht weiter unten und nähme den Abstand sonst weg. */
+.erklaerung.stufe-einleitung {
+  margin: 0 0 var(--abstand-2);
+}
+
+.stufe-einstieg {
+  margin-bottom: var(--abstand-3);
+}
+
+.stufe-einstieg:not(:has(button:not([hidden]))) {
+  display: none;
 }
 
 .stufe-zaehlung {
@@ -2751,12 +3716,24 @@ select {
   display: none;
 }
 
+/* Das Ziel der laufenden Übung, 4T-0903, gleich unter dem Namen. */
+.stufe-ziel {
+  margin: 0 0 var(--abstand-2);
+}
+
+.stufe-ziel[hidden] {
+  display: none;
+}
+
 /* Der Text der Stufe, über dem Fall und mit eigenem Rollbereich, 4T-0122. Er
    trägt dieselben vier Bausteine wie eine Lektion und misst deutsch gemessen
    4362 Zeichen, mehr als die längste Lektion mit 3968.
 
    **Das Maß ist trotzdem kleiner als die 34rem des Lektionstextes**, und der
-   Grund steht darunter: Hier folgt ein zweiter Text.
+   Grund steht darunter: Hier folgt ein zweiter Text. **Seit 4T-0383 trägt
+   jener zweite Text selbst 34rem**; beide zusammen bis 864 px, und Zugfolgen
+   und «Übung beginnen» stehen bei einem Fall bis zu 160 px tiefer als vorher.
+   Die Abwägung ist nicht neu geführt; sie geht an die Sichtprüfung.
 
    Gemessen am 2026-08-28 bei 1920 × 1080: Der Text misst 1686 px, der Bereich
    mit ihm 1074 px gegen 952 px beim Lernpfad. **Er bleibt damit höher als
@@ -2765,16 +3742,9 @@ select {
    nicht gezahlt wird. Was die Höhe der Seite angeht, ist 3E-0041 die Antwort
    und nicht ein zu kleiner Rollbereich. */
 .stufe-lehrtext {
-  margin-bottom: var(--abstand-2);
+  margin-bottom: var(--abstand-3);
   max-height: 20rem;
   overflow-y: auto;
-}
-
-/* Wie beim Lektions- und beim Falltext: Ein Rollbereich ohne fokussierbaren
-   Inhalt kommt von sich aus in die Tastaturreihenfolge. */
-.stufe-lehrtext:focus-visible {
-  outline: 2px solid var(--gold-hell);
-  outline-offset: 2px;
 }
 
 .stufe-lehrabsatz {
@@ -2805,21 +3775,20 @@ select {
 }
 
 /* Der Falltext rollt in seinem eigenen Bereich, wie der Lektionstext seit
-   4T-0060. Das Maß ist kleiner, weil hier zwei Bausteine stehen und nicht
-   vier: Erkennungsbild und Erklärung messen gemessen 197 bis 448 und 346 bis
-   682 Zeichen. */
-.stufe-text {
-  margin-bottom: var(--abstand-2);
-  max-height: 24rem;
-  overflow-y: auto;
-}
+   4T-0060. Das Maß war zuerst kleiner, 24rem, weil hier zwei Bausteine stehen
+   und nicht vier: Erkennungsbild und Erklärung maßen damals 197 bis 448 und 346
+   bis 682 Zeichen.
 
-/* Ein Rollbereich ohne fokussierbaren Inhalt kommt von sich aus in die
-   Tastaturreihenfolge. Ohne diese Zeile stünde dort der Ring des
-   Betriebssystems und nicht der dieser Oberfläche. */
-.stufe-text:focus-visible {
-  outline: 2px solid var(--gold-hell);
-  outline-offset: 2px;
+   **34rem seit 4T-0383, wie beim Lektionstext.** Gemessen am 2026-11-22 im
+   Container, breit: Der Bereich war 384 px hoch, die Texte der Fälle bis 534 px
+   lang, seit Release 3 mit eigenen Absätzen zu Roux und ZZ. Er rollte bei allen
+   neun Fällen der Ecken oben von Roux, bei 11 von 13 von ZZ und bei 11 von 13
+   von CFOP, und ohne sichtbaren Rollbalken auf manchen Geräten las man den
+   letzten Absatz nicht. */
+.stufe-text {
+  margin-bottom: var(--abstand-3);
+  max-height: 34rem;
+  overflow-y: auto;
 }
 
 .stufe-absatz {
@@ -2906,14 +3875,16 @@ select {
    Knopf sähe aus, als sei die Fassung nicht erreichbar; sie ist es gerade. Die
    Bauform ist die der Wegwahl in der Zeitnahme, und der Zustand hängt wie dort
    nicht allein an der Farbe: Die gewählte trägt zusätzlich die volle Füllung. */
-.stufe-fassung-punkt {
+.stufe-fassung-punkt,
+.pfad-wahl-punkt {
   color: var(--gold);
   background: var(--grund-2);
   border: 1px solid var(--gold-dunkel);
   box-shadow: none;
 }
 
-.stufe-fassung-punkt[data-gilt='true'] {
+.stufe-fassung-punkt[data-gilt='true'],
+.pfad-wahl-punkt[data-gilt='true'] {
   color: var(--grund-1);
   background: linear-gradient(180deg, var(--gold-hell), var(--gold));
   border-color: var(--gold-dunkel);
@@ -2950,21 +3921,67 @@ select {
    gesetzt bräche jede zweite um und ergäbe ein unruhiges Feld. Untereinander
    ist der Stand mit einem Blick abzulesen, und darum geht es hier. */
 .stufe-deckung {
-  margin: 0 0 var(--abstand-2);
+  margin: 0 0 var(--abstand-3);
   padding: 0;
   list-style: none;
-  max-height: 16rem;
+  /* Seit 4T-0890 stehen die geführten Listen ganz da, bis zu dreizehn Fälle bei ZZ. Bei 16rem
+     fehlte der ersten Stufe von CFOP genau der zehnte von zehn. 27rem seit 4T-0928, weil jede
+     Zeile seither eine Schaltfläche ist und Platz für den Finger braucht. */
+  max-height: 27rem;
   overflow-y: auto;
 }
 
 /* Wieder nicht allein die Farbe: Ein gelungener Fall trägt einen durchgezogenen
    Balken in Gold, ein fehlender einen gestrichelten in Leise. */
 .stufe-fall-eintrag {
-  margin: 0 0 var(--abstand-1);
-  padding-left: var(--abstand-2);
   border-left: 2px solid var(--gold);
   font-size: 0.8125rem;
   color: var(--gold);
+}
+
+/* Die ganze Zeile legt den Fall auf, 4T-0928. Unterstrichen und nicht als Schaltfläche mit Rand:
+   Siebenundfünfzig Rahmen untereinander läse niemand mehr als Liste. */
+.stufe-fall-knopf {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0.25rem var(--abstand-2);
+  font-weight: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--gold-dunkel);
+  text-underline-offset: 0.2em;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stufe-fall-knopf:hover {
+  color: var(--gold-hell);
+  text-decoration-color: currentcolor;
+}
+
+/* Die Liste rollt und schnitte einen Ring außen ab. */
+.stufe-fall-knopf:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Der Fall, der gerade aufliegt. Nicht golden, denn Gold heißt in der Liste «gelungen». */
+.stufe-fall-knopf[aria-current='true'] {
+  font-weight: 600;
+  color: var(--text);
+  background: var(--grund-2);
+}
+
+/* Die Herkunft eines angerechneten Falls, seit 4T-0274: leiser als der Name,
+   damit die Liste eine Liste von Fällen bleibt. */
+.stufe-fall-herkunft {
+  color: var(--text-leise);
 }
 
 .stufe-fall-eintrag[data-gelungen='false'] {
@@ -3015,22 +4032,73 @@ select {
   margin-bottom: var(--abstand-1);
 }
 
+/* Die acht Einstellungen, am breiten Fenster zu zweit nebeneinander, 4T-0891. In einer
+   Spalte war jede so breit wie der Bereich, bei 1990 px fast 1900, und ein Kippschalter
+   stand am anderen Ende des Bildschirms als seine Beschriftung. */
+.einstellungen {
+  margin-bottom: var(--abstand-3);
+}
+
+@media (min-width: 60rem) {
+  .einstellungen {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--abstand-3) var(--abstand-4);
+    align-items: start;
+  }
+
+  .einstellungen > .feld {
+    margin-bottom: 0;
+  }
+}
+
+/* Beschriftung und Kippschalter in einer Zeile, **Erklärung und Fußzeile
+   darunter in voller Breite**, wie bei jedem anderen Feld. Bis 4T-0351 standen
+   alle vier in einer Zeile: Das Feld war am 2026-08-13 für Beschriftung und
+   Schalter allein gebaut, und die Einstellungen setzten am selben Tag Erklärung
+   und Vorgabe hinein. Schmal liefen die Spalten über den Rand.
+
+   **Ein Raster und keine umbrechende Flexreihe**: Die Erklärung trägt eine
+   Höchstbreite für die Lesbarkeit, und mit ihr passte sie breit noch in die
+   erste Zeile; volle Breite in der Flexreihe erzwang den Umbruch nicht. Im
+   Raster steht sie über beide Spalten, gleich wie breit sie wird. */
 .feld-waagerecht {
-  display: flex;
+  display: grid;
+  /* `minmax(0, …)`, seit 4T-0778: `1fr` allein wird nie schmaler als das
+     längste Wort und schob die Erklärung darunter mit aus der Fläche. */
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--abstand-2);
+  column-gap: var(--abstand-2);
+}
+
+.feld-waagerecht > label {
+  margin-bottom: 0;
+  /* Auf 320 px bei «Sehr groß» bleibt neben dem Schalter sonst kein Platz für
+     «Kennzeichnung» in einer Zeile, seit 4T-0788. */
+  font-size: min(1em, 5.6vw);
+}
+
+.feld-waagerecht > .erklaerung,
+.feld-waagerecht > .feld-fuss {
+  grid-column: 1 / -1;
 }
 
 /* Die Fußzeile eines Feldes trägt den Vorgabewert und, sobald der Wert davon
    abweicht, den Weg zurück. Die Schaltfläche erscheint nur dann: Ein
-   Rücksetzen, das nichts zurücksetzt, ist Ballast in jeder Zeile. */
+   Rücksetzen, das nichts zurücksetzt, ist Ballast in jeder Zeile. Sie bricht
+   um, seit 4T-0351, damit beides bei «Sehr groß» im Fenster bleibt. */
 .feld-fuss {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--abstand-2);
   margin-top: var(--abstand-1);
+}
+
+/* So groß wie die Erklärung darüber, 4T-0869; vorher größer als sie. */
+.feld-fuss > .leise {
+  font-size: 0.8125rem;
 }
 
 .zuruecksetzen {
@@ -3091,6 +4159,34 @@ select {
   gap: var(--abstand-1);
 }
 
+/* Die Folge der Übung steht an der Stelle des Hinweises und nimmt seinen Platz, 4T-0861. */
+#ansicht-hinweis {
+  position: relative;
+}
+
+#ansicht-hinweis[data-folge] > span {
+  visibility: hidden;
+}
+
+#ansicht-hinweis[data-folge] > #uebungsfolge {
+  position: absolute;
+  inset: 0;
+  visibility: visible;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+/* Die Folge eines Falls ist bis dreimal so lang und bleibt deshalb in der Größe des Hinweises. */
+#ansicht-hinweis[data-folge] > #uebungsfolge[data-fall] {
+  font-size: inherit;
+}
+
+/* Unter einem Hinweis, auch einem verborgenen: Ohne Abstand stieß die Reihe an seine
+   letzte Zeile und am Telefon an die Tasten von M, 4T-0858. */
+.erklaerung + .datei-reihe {
+  margin-top: var(--abstand-2);
+}
+
 /* Die erzeugte Verwürfelung in Notation, 4T-0083. Sie steht unmittelbar unter
    der Reihe, die sie erzeugt, und trägt deshalb den kleinen Abstand.
 
@@ -3116,4 +4212,154 @@ select {
 
 .verwuerfelung[hidden] {
   display: none;
+}
+
+/* ------------------------------------------- Kontrastmodus, aus 4T-0768
+
+   Mit einem Kontrastdesign des Systems ersetzt der Browser jede Füllung, jede
+   Schriftfarbe und jeden Schatten durch wenige Farben, die der Anwender gewählt
+   hat. Das ist richtig so und bleibt stehen, bis auf zwei Fälle.
+
+   **Dieser Abschnitt steht am Ende**, weil er gegen Regeln gleichen Gewichts
+   gewinnen muss. */
+@media (forced-colors: active) {
+  /* **Die Würfelfarben sind der Gegenstand und keine Gestaltung.** Ohne sie
+     zeigt der Würfel 54 leere Felder, und es gibt nichts mehr zu lösen. Saum,
+     Marke und Schleier sitzen an denselben Flächen und bleiben damit auch. */
+  .stein-flaeche,
+  .netz-feld,
+  .farbwahl-feld,
+  .farbvorschau span {
+    forced-color-adjust: none;
+  }
+
+  /* Der Ring eines Befundes ist ein Schatten und fiele auf hellem Grund mit dem
+     hellen Rot des Programms aus. */
+  .netz-feld[data-befund],
+  .netz[data-bedienbar] .netz-feld[data-fest][data-befund] {
+    box-shadow: 0 0 0 3px Highlight;
+  }
+
+  .netz[data-bedienbar] .netz-feld[data-befund]:focus-visible {
+    box-shadow:
+      inset 0 0 0 4px var(--grund-0),
+      0 0 0 3px Highlight;
+  }
+
+  /* **Ein Zustand trägt die Farbe, die der Anwender dafür gewählt hat**, und
+     nicht das Gold: gewählt, an, abgeschlossen, gerade dran.
+
+     **Mit `!important`, und allein hier**: Die Regel muss gegen jeden genaueren
+     Selektor gewinnen, auch gegen einen, den es noch nicht gibt. Ohne den
+     Vorrang blieb an Segmenten und Farbwahl das Gold stehen, mit weißer Schrift
+     darauf. */
+  button[aria-pressed='true'],
+  .lektion-punkt[data-zustand='abgeschlossen'],
+  .stufe-punkt[data-zustand='abgeschlossen'],
+  .zugtaste.gedrueckt,
+  .zugliste-zug.jetzt,
+  .kippschalter:checked {
+    forced-color-adjust: none;
+    color: HighlightText !important;
+    background: Highlight !important;
+    border-color: Highlight !important;
+    outline-color: CanvasText !important;
+  }
+
+  /* Der anstehende Zug behält Folgenlinie und Griffklammer, seit 4T-0782. Sie
+     stehen auf seiner Füllung und tragen deshalb die Farbe seiner Schrift. */
+  .zugliste-zug.jetzt[data-folge] {
+    border-bottom-color: HighlightText !important;
+  }
+
+  .zugliste-zug.jetzt[data-griff] {
+    border-top-color: HighlightText !important;
+  }
+
+  .zugliste-zug.jetzt[data-folge='anfang'],
+  .zugliste-zug.jetzt[data-griff='anfang'] {
+    border-left-color: HighlightText !important;
+  }
+
+  .zugliste-zug.jetzt[data-folge='ende'],
+  .zugliste-zug.jetzt[data-griff='ende'] {
+    border-right-color: HighlightText !important;
+  }
+
+  /* Und was darin steht, mit: Kürzel und Zahl haben eine eigene Schriftfarbe. */
+  button[aria-pressed='true'] *,
+  .zugtaste.gedrueckt * {
+    color: HighlightText !important;
+  }
+
+  /* Die Füllung des Knopfes und der Punkt der Auswahl sind gemalt und nicht
+     geschrieben; ohne eigene Farbe bliebe eine leere Hülle. */
+  .kippschalter::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  .kippschalter:checked::after {
+    background: HighlightText;
+  }
+
+  .vergleich-frage input[type='radio']:checked {
+    forced-color-adjust: none;
+    background: radial-gradient(circle, Highlight 0 35%, Canvas 40%);
+    border-color: Highlight;
+  }
+
+  /* Die Strahlen der beiden Kreuze sagen, wohin eine Seite zeigt. */
+  .seitenkreuz-strahl,
+  .seitenkreuz::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  /* Das hintere tritt auch hier zurück, siehe `.seitenkreuz-hinten`. */
+  .seitenkreuz-hinten .seitenkreuz-strahl,
+  .seitenkreuz-hinten::before {
+    background: GrayText;
+  }
+
+  .seitenkreuz-hinten .seitenkreuz-marke {
+    color: GrayText;
+  }
+
+  /* Gesperrt sagt sonst allein der Farbton, und den ersetzt der Browser;
+     seit 4T-0775 trägt es die Farbe, die das System dafür vorsieht. */
+  button:disabled,
+  button[aria-disabled='true'],
+  button[aria-disabled='true']:hover,
+  .lektion-punkt[data-zustand='gesperrt'],
+  .stufe-punkt[data-zustand='gesperrt'] {
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  /* Der durchsichtige Rand, der in der Zugliste allein Platz hält, würde hier
+     sichtbar, und Folgenlinie und Griffklammer gingen in lauter Kästen unter.
+     Er trägt deshalb die Farbe des Grundes; die gezeichneten Seiten gewinnen
+     mit ihrem genaueren Selektor. */
+  .zugliste-zug,
+  .zugliste-folgemarke {
+    border-color: Canvas;
+  }
+
+  /* **In der Farbe der Schrift und nicht in der des Gewählten**, seit 4T-0814: Von
+     allen Farben des Systems hebt sich allein sie verlässlich vom Grund ab. In den
+     vier Kontrastdesigns von Windows genügten beide, gerechnet 6,8 zu 1 und mehr;
+     Firefox nimmt ohne eigenes Design ein Hellblau auf Weiß, 2,9 zu 1 und damit zu
+     schwach. */
+  :focus-visible {
+    outline-color: CanvasText;
+  }
+
+  /* Innen im gewählten Segment steht der Rahmen auf dessen Füllung, und zu der hat
+     keine Farbe des Systems überall genug Abstand: Schrift 1,4 zu 1 in den Designs von
+     Windows, Grund 2,9 zu 1 in Firefox. Er liegt deshalb in einem Streifen des
+     Grundes, 4T-0814. */
+  .segmente button[aria-pressed='true']:focus-visible {
+    box-shadow: inset 0 0 0 5px Canvas;
+  }
 }

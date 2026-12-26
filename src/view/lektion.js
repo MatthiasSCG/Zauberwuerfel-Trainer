@@ -28,6 +28,9 @@
 // nicht auffällt, weil ein zu viel freigegebener Knopf aussieht wie ein
 // richtiger. Anwählen lässt sich seit 4T-0207 jede Lektion.
 
+import { beschrifte } from './beschriftung.js';
+import { merkeFokus } from './fokus.js';
+
 /**
  * Die vier Zustände, in denen eine Lektion in der Übersicht steht.
  *
@@ -180,7 +183,7 @@ export function bereichsstand({
     // Eine abgeschlossene Lektion lässt sich nicht überspringen, und eine
     // gesperrte auch nicht. Der Pfad weist beides ab; der Knopf verschwindet
     // hier, damit die Abweisung gar nicht erst nötig wird.
-    ueberspringbar: eintrag.unlocked && !eintrag.completed,
+    ueberspringbar: eintrag.unlocked && !eintrag.completed && !eintrag.skipped,
     // **An einer gesperrten Lektion steht stattdessen der Einstieg**, 4T-0207.
     // Die beiden Knöpfe schließen einander aus: Überspringen gilt der freien
     // Lektion und rückt einen Schritt weiter, Einsteigen gilt der gesperrten
@@ -203,6 +206,11 @@ export function bereichsstand({
 export function standsatz(stand, text) {
   if (stand.zustand === ZUSTAND.ABGESCHLOSSEN) return text('pfad.abgeschlossen');
   if (stand.zustand === ZUSTAND.GESPERRT) return text('pfad.gesperrt');
+  // Lektion 0 hat nichts zu üben, und «0 von 1 gelungenen Anwendungen» stand dort neben
+  // «Verstanden, weiter», 4T-0868.
+  if (stand.uebung.art === UEBUNGSART.MELDBAR) {
+    return stand.zustand === ZUSTAND.UEBERSPRUNGEN ? text('pfad.uebersprungen') : '';
+  }
   const fortschritt = text('pfad.anwendungen', {
     getan: stand.uebung.getan,
     verlangt: stand.uebung.verlangt,
@@ -214,10 +222,11 @@ export function standsatz(stand, text) {
 /**
  * Baut den Lektionsbereich und liefert seine Bedienung.
  *
- * `handlungen` trägt neun Rückrufe: `waehle(kennung)`, `fuehreVor(folge)`,
+ * `handlungen` trägt zehn Rückrufe: `waehle(kennung)`, `fuehreVor(folge)`,
  * `fuehreZugVor(notation)`, `beginneUebung()`, `melde()`, `ueberspringe()`,
- * `hilf()`, `kehreZurueck()` und seit 4T-0207 `steigeEin()`. Keiner von ihnen liefert etwas zurück; was
- * daraus folgt, kommt beim nächsten `zeige` wieder herein.
+ * `hilf()`, `kehreZurueck()`, seit 4T-0207 `steigeEin()` und seit 4T-0843
+ * `geheWeiter(kennung)`. Keiner von ihnen liefert etwas zurück; was daraus
+ * folgt, kommt beim nächsten `zeige` wieder herein.
  */
 export function erzeugeLektionsbereich(dokument, handlungen) {
   const knoten = dokument.createElement('div');
@@ -293,13 +302,26 @@ export function erzeugeLektionsbereich(dokument, handlungen) {
   const folgenKnoten = bau('div', 'datei-reihe lektion-folgen', klappe);
   const folgenHinweis = bau('p', 'erklaerung lektion-ohne-folge', klappe);
 
+  // **Die Aufgabe steht über dem Knopf, der sie beginnt**, 4T-0843, und nicht am Ende des
+  // Textes: Der rollt in sich, und sie war der Absatz, den man dort nicht sah. «Drehe den
+  // Würfel, bis das Ziel erreicht ist» nannte dann ein Ziel, das nirgends stand.
+  const aufgabeKnoten = bau('div', 'lektion-aufgabe', klappe);
+
   const uebungKnoten = bau('div', 'datei-reihe lektion-uebung', klappe);
   const knopfUeben = knopf('', uebungKnoten, () => handlungen.beginneUebung());
   const knopfMelden = knopf('', uebungKnoten, () => handlungen.melde());
+  // Der Weg weiter, 4T-0843, sobald die Lektion geschafft ist: «Nächste Lektion» steht
+  // oben am Kopf, und wer hier unten fertig wird, sieht ihn nicht.
+  const knopfWeiter = knopf('', uebungKnoten, () =>
+    handlungen.geheWeiter(letzter.naechste.kennung),
+  );
   // Die Hilfe steht in derselben Reihe wie die Übung, denn sie gehört zu ihr.
   // Vor dem Überspringen, weil das die stillste Schaltfläche des Bereichs ist
   // und am Ende bleiben soll.
   const knopfHilfe = knopf('ruhend', uebungKnoten, () => handlungen.hilf());
+  // Wartet die Tastatur auf die Hilfe, seit 4T-0800? Der Knopf ist so lange
+  // gesperrt und bekommt den Fokus danach wieder.
+  let hilfeHatFokus = false;
   const knopfUeberspringen = knopf('ruhend', uebungKnoten, () => handlungen.ueberspringe());
   // Der Einstieg, 4T-0207. Er steht an der Stelle der Übung und nicht in der
   // Navigation, denn er macht die Übung erst möglich. **Er ist zurückhaltend
@@ -364,10 +386,12 @@ export function erzeugeLektionsbereich(dokument, handlungen) {
    * darin läge in der Anzeige eng zusammen, und gerade der Wechsel von
    * Erklärung zu Vorstellung soll sichtbar sein.
    */
+  let gezeigterText = null;
   function baueText(stand, text) {
     textKnoten.textContent = '';
+    aufgabeKnoten.textContent = '';
     const absatz = (inhalt, art) => {
-      const element = bau('p', 'lektion-absatz', textKnoten);
+      const element = bau('p', 'lektion-absatz', art === 'aufgabe' ? aufgabeKnoten : textKnoten);
       element.textContent = inhalt;
       element.dataset.baustein = art;
     };
@@ -376,26 +400,46 @@ export function erzeugeLektionsbereich(dokument, handlungen) {
       const inhalt = text(`lektion.${stand.kennung}.${baustein}`, stand.textwerte);
       for (const teil of absaetze(inhalt)) absatz(teil, baustein);
     }
+    // **Eine andere Lektion beginnt oben**, seit 4T-0849: Der Kasten behält sonst seinen
+    // Rollstand, und wer den Text davor zu Ende gelesen hat, begänne mitten im nächsten.
+    if (stand.kennung !== gezeigterText) textKnoten.scrollTop = 0;
+    gezeigterText = stand.kennung;
   }
 
-  /** Die Schaltflächen für die Zugfolgen. Höchstens zwei, deshalb jedes Mal neu. */
+  /**
+   * Die Schaltflächen für die Zugfolgen.
+   *
+   * **Neu allein, wenn sich etwas ändert**, seit 4T-0825: Der Bereich wird auch am Ende
+   * einer Rechnung gezeichnet, und ein Knopf, der während eines Klicks ersetzt wird,
+   * bekommt ihn nicht.
+   */
+  let gezeigteFolgen = '';
   function baueFolgen(stand, text) {
-    zuegeKnoten.textContent = '';
-    for (const zug of stand.zuege) {
-      const element = knopf('ruhend', zuegeKnoten, () => handlungen.fuehreZugVor(zug.notation));
-      // Die Notation steht vorn und der Klartext dahinter, nicht umgekehrt: Zu
-      // lernen ist das Zeichen, und der Klartext sagt, was es bedeutet.
-      element.textContent = text('pfad.vorfuehrenZug', {
+    // Die Notation steht vorn und der Klartext dahinter, nicht umgekehrt: Zu
+    // lernen ist das Zeichen, und der Klartext sagt, was es bedeutet.
+    const zuege = stand.zuege.map((zug) => [
+      zug.notation,
+      text('pfad.vorfuehrenZug', {
         zug: zug.notation,
         seite: text(`seite.${zug.seite}`),
         richtung: text(`richtung.${zug.art}`),
-      });
-    }
-
-    folgenKnoten.textContent = '';
-    for (const folge of stand.folgen) {
-      const element = knopf('', folgenKnoten, () => handlungen.fuehreVor(folge));
-      element.textContent = text('pfad.vorfuehren', { name: text(`folge.${folge}`) });
+      }),
+    ]);
+    const folgen = stand.folgen.map((folge) => [
+      folge,
+      text('pfad.vorfuehren', { name: text(`folge.${folge}`) }),
+    ]);
+    const inhalt = JSON.stringify([zuege, folgen]);
+    if (inhalt !== gezeigteFolgen) {
+      gezeigteFolgen = inhalt;
+      zuegeKnoten.textContent = '';
+      for (const [notation, wort] of zuege) {
+        knopf('ruhend', zuegeKnoten, () => handlungen.fuehreZugVor(notation)).textContent = wort;
+      }
+      folgenKnoten.textContent = '';
+      for (const [folge, wort] of folgen) {
+        knopf('', folgenKnoten, () => handlungen.fuehreVor(folge)).textContent = wort;
+      }
     }
     // Der Hinweis steht nur dort, wo das Fehlen einer Zugfolge eine Aussage
     // ist: bei den Lektionen, die eine haben könnten. Bei Lektion 0 wäre er
@@ -473,6 +517,9 @@ export function erzeugeLektionsbereich(dokument, handlungen) {
       rueckweg = false,
     }) {
       letzter = stand;
+      const aktiv = dokument.activeElement;
+      const gibFokusWeiter = merkeFokus(knoten);
+      hilfeHatFokus ||= hilfeLaeuft && aktiv === knopfHilfe && aktiv.matches(':focus-visible');
       baueUebersicht(stand);
       baueFolgen(stand, text);
 
@@ -504,42 +551,65 @@ export function erzeugeLektionsbereich(dokument, handlungen) {
         element.setAttribute('aria-label', element.title);
       }
 
-      knopfVorige.textContent = text('pfad.vorige');
-      knopfNaechste.textContent = text('pfad.naechste');
+      // Über `beschrifte`, seit 4T-0825, denn gezeichnet wird auch von selbst.
+      beschrifte(knopfVorige, text('pfad.vorige'));
+      beschrifte(knopfNaechste, text('pfad.naechste'));
       knopfVorige.disabled = stand.vorige === null;
       knopfNaechste.disabled = stand.naechste === null;
       knopfZurueck.hidden = !rueckweg;
-      knopfZurueck.textContent = text('pfad.zurLoesung');
+      beschrifte(knopfZurueck, text('pfad.zurLoesung'));
 
       const meldbar = stand.uebung.art === UEBUNGSART.MELDBAR;
       knopfUeben.hidden = meldbar || !stand.uebung.moeglich;
-      knopfUeben.textContent = text(laeuft ? 'pfad.uebenNeu' : 'pfad.ueben');
+      beschrifte(knopfUeben, text(laeuft ? 'pfad.uebenNeu' : 'pfad.ueben'));
+      const weiter = stand.zustand === ZUSTAND.ABGESCHLOSSEN && stand.naechste !== null && !laeuft;
+      knopfWeiter.hidden = !weiter;
+      if (weiter) beschrifte(knopfWeiter, text('pfad.weiter', { nummer: stand.naechste.nummer }));
+      knopfUeben.classList.toggle('ruhend', weiter);
       knopfMelden.hidden = !meldbar || !stand.uebung.offen;
-      knopfMelden.textContent = text('pfad.verstanden');
+      beschrifte(knopfMelden, text('pfad.verstanden'));
       knopfUeberspringen.hidden = !stand.ueberspringbar;
-      knopfUeberspringen.textContent = text('pfad.ueberspringen');
+      beschrifte(knopfUeberspringen, text('pfad.ueberspringen'));
       knopfEinsteigen.hidden = !stand.einsteigbar;
-      knopfEinsteigen.textContent = text('pfad.einsteigen');
+      beschrifte(knopfEinsteigen, text('pfad.einsteigen'));
 
       // Während gerechnet wird, bleibt die Schaltfläche stehen und wird nur
       // untätig. Ein Knopf, der verschwindet und wiederkommt, lässt das Layout
       // springen, und gemessene neun Millisekunden sieht ohnehin niemand; der
       // Zustand ist für den Fall da, dass ein schwaches Gerät länger braucht.
       knopfHilfe.hidden = !stand.hilfe;
-      knopfHilfe.textContent = text('pfad.hilfe');
+      beschrifte(knopfHilfe, text('pfad.hilfe'));
       knopfHilfe.disabled = hilfeLaeuft;
       hilfeKnoten.hidden = hilfe === null;
-      if (hilfe !== null) {
-        hilfeKnoten.textContent = text(hilfe.bezeichner, hilfe.werte ?? null);
-      }
+      hilfeKnoten.textContent = hilfe === null ? '' : text(hilfe.bezeichner, hilfe.werte ?? null);
 
       standKnoten.textContent = standsatz(stand, text);
+      standKnoten.hidden = standKnoten.textContent === '';
 
+      // Geleert und nicht bloß verborgen, 4T-0905 und Lehre 16.
       rueckmeldungKnoten.hidden = rueckmeldung === null;
-      if (rueckmeldung !== null) {
+      if (rueckmeldung === null) rueckmeldungKnoten.textContent = '';
+      else {
         rueckmeldungKnoten.textContent = text(rueckmeldung.bezeichner, rueckmeldung.werte ?? null);
         rueckmeldungKnoten.dataset.art = rueckmeldung.art ?? 'hinweis';
       }
+
+      if (hilfeHatFokus) {
+        if (hilfeLaeuft) return;
+        hilfeHatFokus = false;
+        const frei = [dokument.body, knopfHilfe].includes(dokument.activeElement);
+        if (frei && !knopfHilfe.hidden) knopfHilfe.focus({ preventScroll: true });
+        return;
+      }
+      // Nach einem Schritt auf den nächsten, sonst auf den Punkt der Lektion. Am
+      // Ende der Reihe nicht auf den Knopf daneben: Der blätterte wieder zurück.
+      // «Verstanden, weiter» führt selbst zur nächsten Lektion und deshalb auf ihren Punkt.
+      const schritt = [knopfEinsteigen, knopfUeberspringen].includes(aktiv);
+      gibFokusWeiter(
+        schritt && knopfUeben,
+        schritt && knopfNaechste,
+        uebersichtKnoepfe.get(stand.kennung),
+      );
     },
   };
 }

@@ -197,6 +197,8 @@ function connect(environment) {
 function runInMain(environment, kind, cube, options, report, run) {
   return new Promise((resolve) => {
     const steps = planWork(kind, cube, options);
+    // Der Ersatz genügt allein ohne Oberfläche: Er gibt dem Browser nichts
+    // frei. Wer zeichnen und Klicks annehmen will, reicht `defer` herein.
     const defer = environment.defer ?? ((callback) => Promise.resolve().then(callback));
 
     const step = () => {

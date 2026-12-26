@@ -61,6 +61,35 @@ export function nachZug(blick, dx, dy, empfindlichkeit = EMPFINDLICHKEIT) {
   };
 }
 
+/**
+ * Das Ziehen, dem ein Tastendruck entspricht, seit 4T-0796: 15 Grad.
+ *
+ * Fein genug, um eine Seite gerade anzusehen, und grob genug, um mit sechs
+ * Drucken eine Vierteldrehung weiter zu sein.
+ */
+const TASTENZUG = 15 / EMPFINDLICHKEIT;
+
+const TASTENRICHTUNG = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/**
+ * Das Ziehen zu einer Taste als `{ dx, dy }`, oder `null`.
+ *
+ * **Umschalt mit einer Pfeiltaste**, denn die Pfeiltasten allein sind vergeben:
+ * Bei einer Lösung schalten sie weiter, in der Eingabe gehen sie durch das Netz,
+ * und sonst rollen sie die Seite. Ohne Tastenweg sah niemand die drei abgewandten
+ * Seiten, der allein die Tastatur benutzt.
+ */
+export function zugDerTaste({ taste, umschalt = false, alt = false, strg = false } = {}) {
+  const richtung = TASTENRICHTUNG[taste];
+  if (richtung === undefined || !umschalt || alt || strg) return null;
+  return { dx: richtung[0] * TASTENZUG, dy: richtung[1] * TASTENZUG };
+}
+
 /** Gleichheit zweier Blickwinkel, auf ein Grad genau. */
 export function gleich(einer, anderer) {
   const rest = (wert) => ((wert % 360) + 360) % 360;

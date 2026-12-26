@@ -42,8 +42,27 @@
 // **Die Wiedergabe trägt die neuen Züge dagegen seit 4T-0100.** Sie zeigt eine
 // Folge, ohne den Übungswürfel anzufassen, und läuft deshalb nicht in dieses
 // Problem hinein.
+//
+// **Seit 4T-0255 führt der Verlauf die Haltung mit**, weil die zweite Stufe
+// von Roux allein mit M und U gelöst wird. Er nimmt jeden der 54 Züge an;
+// welche davon die Bedienung anbietet, ist ihre Sache. **Die Regel darüber
+// wird damit abgelöst, mit beiden Hälften**, wie sie es verlangt: Der Sponsor
+// hat am 2026-11-21 Frage 4 mit B beantwortet, die Tastatur kennt M seit
+// 4T-0257, und die Auskünfte in Buchstaben ruhen seit 4T-0258, solange
+// `gedreht()` gilt. Für die achtzehn Drehungen der Außenflächen rechnet
+// der Verlauf genau wie zuvor: Mit der Haltung des Anfangs ist jede von ihnen
+// ihr eigener Grundzug.
+//
+// **`zustand()` bleibt der Zustand des Modells**, ohne Mittelsteine; was der
+// Anwender sieht, ist Zustand und Haltung zusammen, also `bild()`.
 
-import { applyMove, inverseMove, solvedCube, toFacelets } from '../core/cube.js';
+import { solvedCube, toFacelets } from '../core/cube.js';
+import {
+  SOLVED_ORIENTATION,
+  applyExtendedMove,
+  inverseExtendedMove,
+  toOrientedFacelets,
+} from '../core/moves.js';
 import { validateFacelets } from '../core/validate.js';
 
 /** Eine eigene Kopie eines Zustands. */
@@ -64,8 +83,16 @@ const kopie = (zustand) => ({
 export function erzeugeVerlauf(ausgang = solvedCube()) {
   let anfang = kopie(ausgang);
   let zustand = kopie(ausgang);
+  let haltung = [...SOLVED_ORIENTATION];
   let zuege = [];
   let stelle = 0;
+
+  /** Wendet einen Zug in der laufenden Haltung an und führt beide nach. */
+  function wende(zug) {
+    const schritt = applyExtendedMove(zustand, zug, haltung);
+    zustand = schritt.cube;
+    haltung = schritt.orientation;
+  }
 
   /**
    * Setzt den Würfel auf einen Zustand, gegeben als die 54 Seitenbuchstaben.
@@ -79,6 +106,9 @@ export function erzeugeVerlauf(ausgang = solvedCube()) {
     if (!befund.ok) return befund;
     anfang = kopie(befund.cube);
     zustand = kopie(befund.cube);
+    // Ein gesetzter Zustand ist einer des Modells, und das Modell kennt nur die
+    // Haltung des Anfangs; eine mitgenommene Haltung zeigte ihn verdreht.
+    haltung = [...SOLVED_ORIENTATION];
     zuege = [];
     stelle = 0;
     return befund;
@@ -87,6 +117,22 @@ export function erzeugeVerlauf(ausgang = solvedCube()) {
   return {
     /** Der aktuelle Zustand. Als Kopie, damit ihn niemand von außen verdreht. */
     zustand: () => kopie(zustand),
+
+    /** Die Haltung, als Kopie: an Stelle `f` die Fläche des Modells, die der
+     * Anwender als Fläche `f` sieht. */
+    haltung: () => [...haltung],
+
+    /** Die 54 Felder, wie der Anwender sie sieht, also Zustand und Haltung. */
+    bild: () => toOrientedFacelets(zustand, haltung),
+
+    /**
+     * Steht der Würfel anders als zu Beginn?
+     *
+     * Die Frage, an der jede Auskunft in Buchstaben hängt: Lösung, Hilfe und
+     * Netz rechnen am Modell, und ihre Buchstaben stimmen nur, solange die
+     * Haltung die des Anfangs ist.
+     */
+    gedreht: () => haltung.some((flaeche, stelle) => flaeche !== stelle),
 
     /** Die Züge bis zur aktuellen Stelle. */
     zuege: () => zuege.slice(0, stelle),
@@ -110,18 +156,27 @@ export function erzeugeVerlauf(ausgang = solvedCube()) {
      */
     fuehreAus(zug) {
       zuege = zuege.slice(0, stelle);
+      // Erst rechnen, dann buchen: Ein ungültiger Zug wirft im Kern, und der
+      // Verlauf bleibt dann, wie er war.
+      wende(zug);
       zuege.push(zug);
       stelle = zuege.length;
-      zustand = applyMove(zustand, zug);
       return zug;
     },
 
-    /** Nimmt den letzten Zug zurück und liefert den Gegenzug, oder `null`. */
+    /**
+     * Nimmt den letzten Zug zurück und liefert den Gegenzug, oder `null`.
+     *
+     * **Der Gegenzug läuft in der Haltung nach dem Zug**, und das ist richtig
+     * so: Ein Zug und sein Gegenzug drehen um dieselbe Achse, und eine Drehung
+     * um eine Achse lässt deren beide Außenflächen, wo sie sind. Die
+     * Prüfstrecke rechnet es über lange Folgen nach.
+     */
     nimmZurueck() {
       if (stelle === 0) return null;
       stelle -= 1;
-      const gegenzug = inverseMove(zuege[stelle]);
-      zustand = applyMove(zustand, gegenzug);
+      const gegenzug = inverseExtendedMove(zuege[stelle]);
+      wende(gegenzug);
       return gegenzug;
     },
 
@@ -130,7 +185,7 @@ export function erzeugeVerlauf(ausgang = solvedCube()) {
       if (stelle >= zuege.length) return null;
       const zug = zuege[stelle];
       stelle += 1;
-      zustand = applyMove(zustand, zug);
+      wende(zug);
       return zug;
     },
 
@@ -157,7 +212,24 @@ export function erzeugeVerlauf(ausgang = solvedCube()) {
      * dieselbe Sache, und zwei Aufrufe von `validateFacelets` in einer Datei
      * sind zwei Stellen, an denen die Bedingung stehen kann.
      */
-    setze: (neu) => setzeAusFeldern(toFacelets(neu)),
+    setze(neu, neueHaltung = SOLVED_ORIENTATION) {
+      // **Mit Haltung seit 4T-0259**, für Übungslagen mit versetzter mittlerer
+      // Scheibe. Geprüft wird der Zustand des Modells; die Haltung kommt nach
+      // bestandener Prüfung dazu, denn `setzeAusFeldern` stellt die des
+      // Anfangs her.
+      //
+      // **Die Haltung wird geprüft, bevor etwas geschieht**, seit 4T-0264 nach
+      // der Gegenprüfung von 3E-0076: eine Anordnung der sechs Flächen, jede
+      // genau einmal. Alles andere ist ein Fehler im Programm und kein
+      // Befund über den Würfel, deshalb ein Wurf.
+      const flaechen = [...neueHaltung].sort();
+      if (neueHaltung.length !== 6 || flaechen.some((flaeche, stelle) => flaeche !== stelle)) {
+        throw new RangeError(`Keine Haltung: ${neueHaltung}`);
+      }
+      const befund = setzeAusFeldern(toFacelets(neu));
+      if (befund.ok) haltung = [...neueHaltung];
+      return befund;
+    },
 
     /**
      * Setzt den Würfel auf einen Zustand, gegeben als die 54 Seitenbuchstaben.

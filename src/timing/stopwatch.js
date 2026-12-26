@@ -1,10 +1,10 @@
-// Der Ablauf der Zeitnahme: Inspektionszeit, Stoppuhr, beide Wege.
+// Der Ablauf der Zeitnahme: Inspektionszeit, Stoppuhr, beide Messarten.
 //
-// ## Vier Phasen, zwei Wege, ein Gefäß
+// ## Vier Phasen, zwei Messarten, ein Gefäß
 //
-// Bereit, Inspektion, Messung, fertig. Beide Wege durchlaufen dieselben Phasen
+// Bereit, Inspektion, Messung, fertig. Beide Messarten durchlaufen dieselben Phasen
 // und unterscheiden sich in **genau einer** Frage: wer den Versuch beendet. Am
-// Bildschirm tut es der gelöste Würfel, am eigenen Stück der Anwender. Der Weg
+// Bildschirm tut es der gelöste Würfel, am eigenen Stück der Anwender. Die Messart
 // ist deshalb ein Wert und keine zweite Bauart; zwei Bauarten hätten zwei
 // Stellen, an denen ein Versuch entsteht.
 //
@@ -33,7 +33,7 @@
 // Der Wechsel von der Inspektion in die Messung braucht keinen Weckruf.
 // `status()` fragt die Uhr und rechnet daraus, welche Phase gilt. Das ist die
 // Bauform von `standAn(n)` in der Wiedergabe, und der Grund ist derselbe: Zwei
-// Wege zum selben Wert laufen früher oder später auseinander. Ein Weckruf wäre
+// Rechnungen zum selben Wert laufen früher oder später auseinander. Ein Weckruf wäre
 // überdies eine zweite Uhr neben der Anzeige, und die Prüfung müsste auf ihn
 // warten statt ihn zu setzen.
 //
@@ -58,16 +58,16 @@ export const STOPWATCH_PHASES = {
 };
 
 /**
- * Die beiden Wege, auf denen gemessen wird.
+ * Die beiden Messarten, in denen gemessen wird.
  *
  * `SCREEN` misst am Übungswürfel im Programm, `OWN_CUBE` am eigenen Stück des
- * Anwenders. **Der Weg gehört zum Versuch und nicht zur Person**, entschieden
+ * Anwenders. **Die Messart gehört zum Versuch und nicht zur Person**, entschieden
  * vom Product Owner am 2026-09-02: Wer sein Stück zur Hand nimmt, wechselt
  * mitten in der Sitzung.
  *
- * **Aus der Bedienung ließe er sich nicht ableiten**, und das ist gemessen:
+ * **Aus der Bedienung ließe sich die Messart nicht ableiten**, und das ist gemessen:
  * `verlauf-verwuerfeln` setzt den Übungswürfel und legt die Züge zugleich als
- * Notation zum Nachstellen ab. Für das Programm sehen beide Wege gleich aus.
+ * Notation zum Nachstellen ab. Für das Programm sehen beide Messarten gleich aus.
  */
 export const TIMING_MODES = { SCREEN: 'screen', OWN_CUBE: 'ownCube' };
 
@@ -111,7 +111,7 @@ export function createStopwatch({ jetzt, zeitpunkt } = {}) {
    *
    * **Gesetzt oder gerechnet, und in beiden Fällen ein Zeitpunkt.** Die Phase
    * rechnet gegen diesen einen Wert; zwei Zweige für die beiden Fälle wären
-   * zwei Wege zur selben Auskunft, und der zweite liefe dem ersten davon.
+   * zwei Rechnungen zur selben Auskunft, und die zweite liefe der ersten davon.
    *
    * **Bei abgeschalteter Inspektion fällt der Sonderfall von selbst heraus**,
    * denn dann ist der Messbeginn der Beginn des Versuchs und die
@@ -155,7 +155,7 @@ export function createStopwatch({ jetzt, zeitpunkt } = {}) {
      * Einstellungs-Katalogs, und **die Zuordnung dorthin ist nicht Sache dieses
      * Moduls**: Es rechnet mit einer Dauer und liest keine Einstellung.
      *
-     * Liefert `false`, wenn schon ein Versuch läuft oder der Weg unbekannt ist.
+     * Liefert `false`, wenn schon ein Versuch läuft oder die Messart unbekannt ist.
      */
     begin({ mode, inspection = 0 } = {}) {
       if (beginn !== null) return false;
@@ -190,7 +190,7 @@ export function createStopwatch({ jetzt, zeitpunkt } = {}) {
      * Meldet die Lage des Übungswürfels und beendet den Versuch, wenn sie
      * gelöst ist.
      *
-     * **Allein für den Weg über den Bildschirm.** Am eigenen Würfel greift die
+     * **Allein für die Messart am Bildschirm.** Am eigenen Würfel greift die
      * Meldung nicht: Der Übungswürfel im Programm hat mit jenem Versuch nichts
      * zu tun und stünde womöglich von einem früheren her gelöst da.
      *
@@ -220,7 +220,7 @@ export function createStopwatch({ jetzt, zeitpunkt } = {}) {
     /**
      * Beendet den Versuch von Hand.
      *
-     * **Allein für den Weg über den eigenen Würfel.** Am Bildschirm greift er
+     * **Allein für die Messart am eigenen Würfel.** Am Bildschirm greift er
      * nicht; sonst hielte der Anwender die Uhr an, ohne gelöst zu haben.
      */
     finish() {
